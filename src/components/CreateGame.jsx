@@ -1,8 +1,15 @@
 import { Link, useNavigate } from "react-router";
 import { useEffect, useRef, useState } from "react";
 import "../styles/CreatePage.css";
-import { encodeAnimeIds, MAX_ANIMES } from "../utils/boardCode.js";
+import {
+    BOARD_SIZES,
+    encodeBoardCode,
+    generateRandomSeed,
+    getBoardSizeConfig,
+} from "../utils/boardCode.js";
 import { searchAnime } from "../utils/animeApi.js";
+
+const SIZE_LIST = [BOARD_SIZES.small, BOARD_SIZES.medium, BOARD_SIZES.large];
 
 function Search({ searchParams, setSearchParams, onSearch, loading }) {
     return (
@@ -15,7 +22,7 @@ function Search({ searchParams, setSearchParams, onSearch, loading }) {
         >
             <input
                 type="text"
-                placeholder="Search anime (e.g. Naruto, Attack on Titan)..."
+                placeholder="Search anime (e.g. Blue Lock, Naruto, Attack on Titan)..."
                 value={searchParams}
                 onChange={(e) => setSearchParams(e.target.value)}
                 aria-label="Search anime"
@@ -31,10 +38,14 @@ function AnimeCard({ title, img, isSelected, disabled, onSelect }) {
     return (
         <div className={`anime-card ${isSelected ? "is-selected" : ""}`}>
             <div className="anime-name-img">
-                {img ? <img src={img} alt={title} loading="lazy" /> : <div className="img-fallback">No image</div>}
+                {img ? (
+                    <img src={img} alt={title} loading="lazy" />
+                ) : (
+                    <div className="img-fallback">No image</div>
+                )}
                 <div className="anime-title">{title}</div>
             </div>
-            <button onClick={onSelect} disabled={isSelected || disabled}>
+            <button type="button" onClick={onSelect} disabled={isSelected || disabled}>
                 {isSelected ? "Added" : "Add"}
             </button>
         </div>
@@ -65,6 +76,7 @@ function CreateGame() {
     const navigate = useNavigate();
     const [results, setResults] = useState([]);
     const [selected, setSelected] = useState([]);
+    const [boardSize, setBoardSize] = useState("medium");
     const [searchParams, setSearchParams] = useState("");
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState("");
@@ -77,7 +89,9 @@ function CreateGame() {
         return () => abortRef.current?.abort();
     }, []);
 
+    const sizeConfig = getBoardSizeConfig(boardSize);
     const selectedIds = new Set(selected.map((item) => item.id));
+    const overLimit = selected.length > sizeConfig.count;
 
     const handleSearch = async () => {
         const trimmed = searchParams.trim();
@@ -106,7 +120,7 @@ function CreateGame() {
     };
 
     const handleSelect = (result) => {
-        if (selectedIds.has(result.id) || selected.length >= MAX_ANIMES) return;
+        if (selectedIds.has(result.id) || selected.length >= sizeConfig.count) return;
         setSelected((prev) => [...prev, result]);
         setCode("");
         setCopied(false);
@@ -124,9 +138,18 @@ function CreateGame() {
         setCopied(false);
     };
 
+    const handleSizeChange = (nextSize) => {
+        setBoardSize(nextSize);
+        setCode("");
+        setCopied(false);
+    };
+
     const handleCodeCreation = () => {
-        if (selected.length === 0) return;
-        const generated = encodeAnimeIds(selected.map((item) => item.id));
+        if (selected.length === 0 || overLimit) return;
+        const generated = encodeBoardCode(
+            selected.map((item) => item.id),
+            { size: boardSize, seed: generateRandomSeed() }
+        );
         setCode(generated);
         setCopied(false);
     };
@@ -143,9 +166,24 @@ function CreateGame() {
     };
 
     const handlePlayNow = () => {
-        const boardCode = code || encodeAnimeIds(selected.map((item) => item.id));
+        if (selected.length === 0 || overLimit) return;
+        const boardCode =
+            code ||
+            encodeBoardCode(
+                selected.map((item) => item.id),
+                { size: boardSize, seed: generateRandomSeed() }
+            );
         if (!boardCode) return;
         navigate(`/play?code=${encodeURIComponent(boardCode)}`);
+    };
+
+    const getSplitHint = () => {
+        if (selected.length === 0) return `${sizeConfig.cols}×${sizeConfig.rows} = ${sizeConfig.count} characters`;
+        if (overLimit) return `Remove ${selected.length - sizeConfig.count} anime to fit ${sizeConfig.label}`;
+        const base = Math.floor(sizeConfig.count / selected.length);
+        const rem = sizeConfig.count % selected.length;
+        if (rem === 0) return `${base} characters per anime (${sizeConfig.count} total)`;
+        return `${base}–${base + 1} characters per anime (${rem} random anime get +1)`;
     };
 
     return (
@@ -183,7 +221,7 @@ function CreateGame() {
                                 title={result.title}
                                 img={result.img}
                                 isSelected={selectedIds.has(result.id)}
-                                disabled={selected.length >= MAX_ANIMES}
+                                disabled={selected.length >= sizeConfig.count}
                                 onSelect={() => handleSelect(result)}
                             />
                         ))}
@@ -192,9 +230,30 @@ function CreateGame() {
             </main>
 
             <aside id="selected-animes">
+                <div className="size-picker-section">
+                    <span className="section-label">Board Size</span>
+                    <div className="size-options" role="radiogroup" aria-label="Board size">
+                        {SIZE_LIST.map((s) => (
+                            <button
+                                key={s.key}
+                                type="button"
+                                className={`size-option ${boardSize === s.key ? "active" : ""}`}
+                                onClick={() => handleSizeChange(s.key)}
+                                aria-pressed={boardSize === s.key}
+                            >
+                                <strong>{s.label}</strong>
+                                <span>
+                                    {s.cols}×{s.rows} ({s.count})
+                                </span>
+                            </button>
+                        ))}
+                    </div>
+                    <p className={`split-hint ${overLimit ? "warn" : ""}`}>{getSplitHint()}</p>
+                </div>
+
                 <div className="selected-header">
                     <h2>
-                        Selected ({selected.length}/{MAX_ANIMES})
+                        Selected ({selected.length}/{sizeConfig.count})
                     </h2>
                     {selected.length > 0 && (
                         <button type="button" className="text-btn" onClick={handleClearAll}>
@@ -222,9 +281,9 @@ function CreateGame() {
                         type="button"
                         className="primary-btn"
                         onClick={handleCodeCreation}
-                        disabled={selected.length === 0}
+                        disabled={selected.length === 0 || overLimit}
                     >
-                        Generate Code
+                        {code ? "Re-roll New Code" : "Generate Code"}
                     </button>
 
                     {code && (

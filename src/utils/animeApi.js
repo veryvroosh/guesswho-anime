@@ -1,6 +1,7 @@
-import { BOARD_SIZE } from "./boardCode.js";
+import { createSeededRng } from "./boardCode.js";
 
 const ANILIST_URL = "https://graphql.anilist.co";
+const SHIKIMORI_URL = "https://shikimori.one/api/graphql";
 const REQUEST_TIMEOUT_MS = 12000;
 
 const SEARCH_QUERY = `
@@ -23,22 +24,51 @@ query ($search: String) {
 }
 `;
 
-const CHARACTERS_QUERY = `
+const ANILIST_CHARACTERS_QUERY = `
 query ($ids: [Int]) {
-  Page(perPage: 24) {
+  Page(perPage: 32) {
     media(idMal_in: $ids, type: ANIME) {
       idMal
-      characters(sort: [FAVOURITES_DESC], perPage: 25) {
-        nodes {
-          id
-          name {
-            full
+      title {
+        english
+        romaji
+      }
+      characters(sort: [FAVOURITES_DESC], perPage: 45) {
+        edges {
+          role
+          node {
+            id
+            name {
+              full
+              native
+              alternative
+            }
+            image {
+              large
+              medium
+            }
+            favourites
           }
-          image {
-            large
-            medium
-          }
-          favourites
+        }
+      }
+    }
+  }
+}
+`;
+
+const SHIKIMORI_PORTRAITS_QUERY = `
+query ($ids: String) {
+  animes(ids: $ids, limit: 32) {
+    malId
+    characterRoles {
+      rolesEn
+      character {
+        id
+        name
+        japanese
+        poster {
+          originalUrl
+          mainUrl
         }
       }
     }
@@ -75,11 +105,11 @@ function createCombinedSignal(externalSignal, timeoutMs) {
     };
 }
 
-async function postAniList(query, variables, { signal } = {}) {
-    const { signal: combinedSignal, cleanup } = createCombinedSignal(signal, REQUEST_TIMEOUT_MS);
+async function postGraphQL(url, query, variables, { signal, timeoutMs = REQUEST_TIMEOUT_MS } = {}) {
+    const { signal: combinedSignal, cleanup } = createCombinedSignal(signal, timeoutMs);
 
     try {
-        const res = await fetch(ANILIST_URL, {
+        const res = await fetch(url, {
             method: "POST",
             headers: {
                 "Content-Type": "application/json",
@@ -90,16 +120,16 @@ async function postAniList(query, variables, { signal } = {}) {
         });
 
         if (res.status === 429) {
-            throw new Error("AniList API rate limit reached. Wait a few seconds and try again.");
+            throw new Error("API rate limit reached. Wait a few seconds and try again.");
         }
 
         if (!res.ok) {
-            throw new Error(`AniList API error (${res.status})`);
+            throw new Error(`API error (${res.status})`);
         }
 
         const json = await res.json();
         if (json.errors?.length) {
-            throw new Error(json.errors[0].message || "AniList API error");
+            throw new Error(json.errors[0].message || "API error");
         }
 
         return json.data;
@@ -116,20 +146,182 @@ async function postAniList(query, variables, { signal } = {}) {
     }
 }
 
-export function shuffleArray(items) {
+export function shuffleArray(items, rng = Math.random) {
     const arr = [...items];
     for (let i = arr.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
+        const j = Math.floor(rng() * (i + 1));
         [arr[i], arr[j]] = [arr[j], arr[i]];
     }
     return arr;
+}
+
+function normalizeLatinName(str) {
+    if (!str) return "";
+    return str
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/ou/g, "o")
+        .replace(/uu/g, "u")
+        .replace(/oo/g, "o")
+        .replace(/[^a-z0-9\s]/g, " ")
+        .trim()
+        .split(/\s+/)
+        .filter(Boolean)
+        .sort()
+        .join(" ");
+}
+
+function normalizeJapaneseName(str) {
+    if (!str) return "";
+    return str.replace(/[\s・·\u3000\-_.()（）]/g, "").trim();
+}
+
+function buildShikimoriPortraitIndex(shikiAnimes) {
+    const byAnime = new Map();
+
+    for (const anime of shikiAnimes || []) {
+        const malId = parseInt(anime.malId, 10);
+        if (!Number.isFinite(malId)) continue;
+
+        const byJp = new Map();
+        const byLatin = new Map();
+        const bySingleToken = new Map();
+
+        for (const roleEntry of anime.characterRoles || []) {
+            const c = roleEntry?.character;
+            const imgUrl = c?.poster?.originalUrl || c?.poster?.mainUrl || "";
+            if (!c || !imgUrl || imgUrl.includes("missing_original")) continue;
+
+            const jpKey = normalizeJapaneseName(c.japanese);
+            if (jpKey && !byJp.has(jpKey)) {
+                byJp.set(jpKey, imgUrl);
+            }
+
+            const latinKey = normalizeLatinName(c.name);
+            if (latinKey && !byLatin.has(latinKey)) {
+                byLatin.set(latinKey, imgUrl);
+            }
+
+            // Also track single-word names (e.g. "Tsunade", "Jiraiya") for fallback matching
+            const tokens = latinKey.split(" ").filter(Boolean);
+            if (tokens.length === 1 && !bySingleToken.has(tokens[0])) {
+                bySingleToken.set(tokens[0], imgUrl);
+            }
+        }
+
+        byAnime.set(malId, { byJp, byLatin, bySingleToken });
+    }
+
+    return byAnime;
+}
+
+function resolveOfficialPortrait(node, portraitIdx) {
+    const fallback = node.image?.large || node.image?.medium || "";
+    if (!portraitIdx) return { img: fallback, fallbackImg: fallback };
+
+    const jpKey = normalizeJapaneseName(node.name?.native);
+    if (jpKey && portraitIdx.byJp.has(jpKey)) {
+        return { img: portraitIdx.byJp.get(jpKey), fallbackImg: fallback };
+    }
+
+    const fullKey = normalizeLatinName(node.name?.full);
+    if (fullKey && portraitIdx.byLatin.has(fullKey)) {
+        return { img: portraitIdx.byLatin.get(fullKey), fallbackImg: fallback };
+    }
+
+    for (const alt of node.name?.alternative || []) {
+        const altKey = normalizeLatinName(alt);
+        if (altKey && portraitIdx.byLatin.has(altKey)) {
+            return { img: portraitIdx.byLatin.get(altKey), fallbackImg: fallback };
+        }
+    }
+
+    for (const token of fullKey.split(" ")) {
+        if (token.length >= 4 && portraitIdx.bySingleToken.has(token)) {
+            return { img: portraitIdx.bySingleToken.get(token), fallbackImg: fallback };
+        }
+    }
+
+    return { img: fallback, fallbackImg: fallback };
+}
+
+/**
+ * Adaptive relevance-weighted sampling (deterministic per board seed):
+ * 1. Prefer MAIN + SUPPORTING characters; only dip into BACKGROUND if needed.
+ * 2. Build a relevant candidate pool relative to that anime's own #1 character
+ *    (so a niche 200-fav anime and a 50k-fav shonen scale identically):
+ *    - Always include MAIN characters and anyone with >= 5% of topFav.
+ *    - Guarantee a minimum variety pool of max(quota * 2, 12), capped at max(quota * 3, 25).
+ * 3. Sample without replacement using sqrt-compressed popularity weights so
+ *    recognizable characters appear often without making every board identical.
+ */
+function buildRelevantPool(characters, quota) {
+    if (characters.length === 0) return [];
+
+    const nonBackground = characters.filter((c) => c.role !== "BACKGROUND");
+    const source = nonBackground.length >= quota ? nonBackground : characters;
+
+    const topFav = Math.max(1, source[0]?.favorites || 1);
+    const minPoolSize = Math.min(source.length, Math.max(quota * 2, 12));
+    const maxPoolSize = Math.min(source.length, Math.max(quota * 3, 25));
+
+    const pool = [];
+    for (let i = 0; i < source.length && pool.length < maxPoolSize; i++) {
+        const char = source[i];
+        const isRelevant =
+            i < minPoolSize ||
+            char.role === "MAIN" ||
+            char.favorites >= topFav * 0.05;
+
+        if (isRelevant) {
+            pool.push(char);
+        }
+    }
+
+    return pool;
+}
+
+function weightedSampleWithoutReplacement(pool, count, rng) {
+    if (count <= 0 || pool.length === 0) return [];
+    if (pool.length <= count) return [...pool];
+
+    const topFav = Math.max(1, ...pool.map((c) => c.favorites));
+    const floor = topFav * 0.05;
+
+    const remaining = pool.map((char) => {
+        const roleBoost = char.role === "MAIN" ? 1.25 : 1.0;
+        const weight = Math.sqrt(Math.max(char.favorites, 1) + floor) * roleBoost;
+        return { char, weight };
+    });
+
+    const chosen = [];
+    for (let k = 0; k < count && remaining.length > 0; k++) {
+        let totalWeight = 0;
+        for (const entry of remaining) totalWeight += entry.weight;
+
+        let target = rng() * totalWeight;
+        let pickIdx = remaining.length - 1;
+        for (let i = 0; i < remaining.length; i++) {
+            target -= remaining[i].weight;
+            if (target <= 0) {
+                pickIdx = i;
+                break;
+            }
+        }
+
+        chosen.push(remaining[pickIdx].char);
+        remaining.splice(pickIdx, 1);
+    }
+
+    return chosen;
 }
 
 export async function searchAnime(query, { signal } = {}) {
     const trimmed = query.trim();
     if (!trimmed) return [];
 
-    const data = await postAniList(SEARCH_QUERY, { search: trimmed }, { signal });
+    const data = await postGraphQL(ANILIST_URL, SEARCH_QUERY, { search: trimmed }, { signal });
     const media = data?.Page?.media || [];
 
     return media
@@ -142,58 +334,98 @@ export async function searchAnime(query, { signal } = {}) {
         }));
 }
 
-export async function fetchBoardCharacters(animeIds, { boardSize = BOARD_SIZE, signal } = {}) {
+export async function fetchBoardCharacters(animeIds, { boardSize = 24, seed = 1337, signal } = {}) {
     const numericIds = animeIds.map((id) => parseInt(id, 10)).filter((n) => Number.isFinite(n));
     if (numericIds.length === 0) return [];
 
-    const data = await postAniList(CHARACTERS_QUERY, { ids: numericIds }, { signal });
-    const mediaList = data?.Page?.media || [];
+    // Fetch AniList popularity/roles + Shikimori official MAL anime portraits in parallel
+    const [alData, shikiData] = await Promise.all([
+        postGraphQL(ANILIST_URL, ANILIST_CHARACTERS_QUERY, { ids: numericIds }, { signal }),
+        postGraphQL(
+            SHIKIMORI_URL,
+            SHIKIMORI_PORTRAITS_QUERY,
+            { ids: numericIds.join(",") },
+            { signal, timeoutMs: 8000 }
+        ).catch(() => null), // Gracefully fall back to AniList images if Shikimori is unreachable
+    ]);
 
-    // Preserve exact order of animeIds so both players deterministically get the exact same 24 characters
-    const byMalId = new Map(mediaList.map((m) => [m.idMal, m]));
-    const perAnimeLists = numericIds.map((malId) => {
-        const nodes = byMalId.get(malId)?.characters?.nodes || [];
-        return nodes.map((char) => ({
-            id: char.id,
-            name: char.name?.full || "Unknown",
-            img: char.image?.large || char.image?.medium || "",
-            favorites: char.favourites || 0,
-        }));
-    });
+    const alByMalId = new Map((alData?.Page?.media || []).map((m) => [m.idMal, m]));
+    const shikiPortraits = buildShikimoriPortraitIndex(shikiData?.animes);
 
+    // Deterministic PRNG driven by the board code's seed
+    const rng = createSeededRng(seed);
+
+    // Divide boardSize equally; distribute remainder slots fairly via seeded shuffle
     const count = numericIds.length;
     const baseQuota = Math.floor(boardSize / count);
     const remainder = boardSize % count;
 
+    const bonusOrder = shuffleArray(
+        numericIds.map((_, i) => i),
+        rng
+    );
+    const bonusSet = new Set(bonusOrder.slice(0, remainder));
+
     const picked = [];
     const seenIds = new Set();
-    const leftovers = [];
+    const leftoverPools = [];
 
-    perAnimeLists.forEach((list, idx) => {
-        const quota = baseQuota + (idx < remainder ? 1 : 0);
-        let taken = 0;
+    numericIds.forEach((malId, idx) => {
+        const quota = baseQuota + (bonusSet.has(idx) ? 1 : 0);
+        const media = alByMalId.get(malId);
+        const portraitIdx = shikiPortraits.get(malId);
 
-        for (const char of list) {
-            if (seenIds.has(char.id)) continue;
-            if (taken < quota) {
-                seenIds.add(char.id);
-                picked.push(char);
-                taken++;
-            } else {
-                leftovers.push(char);
+        const rawChars = (media?.characters?.edges || [])
+            .map((edge) => {
+                const node = edge?.node;
+                if (!node) return null;
+                const { img, fallbackImg } = resolveOfficialPortrait(node, portraitIdx);
+                return {
+                    id: node.id,
+                    name: node.name?.full || "Unknown",
+                    img,
+                    fallbackImg,
+                    favorites: node.favourites || 0,
+                    role: edge.role || "SUPPORTING",
+                };
+            })
+            .filter(Boolean);
+
+        // Deduplicate against already-picked characters (e.g. if two seasons of the same anime are picked)
+        const available = rawChars.filter((c) => !seenIds.has(c.id));
+        const pool = buildRelevantPool(available, quota);
+        const selected = weightedSampleWithoutReplacement(pool, quota, rng);
+
+        for (const char of selected) {
+            seenIds.add(char.id);
+            picked.push(char);
+        }
+
+        // Keep unselected characters from the relevant pool in case another anime comes up short
+        const selectedSet = new Set(selected.map((c) => c.id));
+        for (const char of pool) {
+            if (!selectedSet.has(char.id)) {
+                leftoverPools.push(char);
             }
         }
     });
 
-    if (picked.length < boardSize && leftovers.length > 0) {
-        leftovers.sort((a, b) => b.favorites - a.favorites);
-        for (const char of leftovers) {
-            if (picked.length >= boardSize) break;
-            if (seenIds.has(char.id)) continue;
-            seenIds.add(char.id);
-            picked.push(char);
+    // Backfill if any anime had fewer unique characters than its quota
+    if (picked.length < boardSize && leftoverPools.length > 0) {
+        const uniqueLeftovers = leftoverPools.filter((c) => !seenIds.has(c.id));
+        const extra = weightedSampleWithoutReplacement(
+            uniqueLeftovers,
+            boardSize - picked.length,
+            rng
+        );
+        for (const char of extra) {
+            if (!seenIds.has(char.id)) {
+                seenIds.add(char.id);
+                picked.push(char);
+            }
         }
     }
 
+    // Each player shuffles the layout independently for their own board (same exact character set!)
     return shuffleArray(picked);
 }
