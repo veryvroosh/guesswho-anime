@@ -93,7 +93,7 @@ function igdbProxyPlugin(env) {
 
                         const games = await queryIgdb(
                             "games",
-                            `search "${q}"; fields id, name, cover.image_id, total_rating_count, first_release_date; where category = (0, 8, 9, 10) & cover != null; limit 12;`
+                            `search "${q}"; fields id, name, cover.image_id, total_rating_count, first_release_date; where game_type = (0, 8, 9, 10) & version_parent = null & cover != null; limit 15;`
                         );
 
                         return sendJson(res, 200, { games });
