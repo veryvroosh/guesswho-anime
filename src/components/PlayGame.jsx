@@ -348,9 +348,9 @@ function PlayGame() {
                                     type="button"
                                     className="code-pill-btn"
                                     onClick={handleCopyCode}
-                                    title={`Click to copy board code: ${urlCode}`}
+                                    title="Copy board code to clipboard"
                                 >
-                                    {copied ? "Copied!" : `Copy: ${urlCode}`}
+                                    {copied ? "Copied!" : "Copy Code"}
                                 </button>
                                 <button type="button" onClick={handleShuffle}>
                                     Shuffle

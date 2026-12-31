@@ -196,15 +196,9 @@
 }
 
 .code-pill-btn {
-  font-family: var(--font-mono);
-  font-size: 0.78rem;
   color: #93c5fd;
   background: rgba(30, 58, 138, 0.32);
   border-color: rgba(96, 165, 250, 0.35);
-  max-width: 280px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 /* Spread cards generously across most of the desktop screen while keeping portraits well-framed and scroll-free */
@@ -221,10 +215,10 @@
 
 #game-instance {
   height: 100%;
-  width: min(94vw, calc((100vh - 130px) * var(--cols, 6) * 0.9 / var(--rows, 4)));
+  width: min(96vw, calc((100vh - 126px) * var(--cols, 6) * 0.98 / var(--rows, 4)));
   display: grid;
-  column-gap: clamp(14px, 1.7vw, 28px);
-  row-gap: clamp(10px, 1.4vh, 18px);
+  column-gap: clamp(22px, 2.5vw, 40px);
+  row-gap: clamp(14px, 2vh, 24px);
   grid-template-columns: repeat(var(--cols, 6), minmax(0, 1fr));
   grid-template-rows: repeat(var(--rows, 4), minmax(0, 1fr));
   justify-items: center;
@@ -237,7 +231,7 @@
   min-width: 0;
   height: 100%;
   width: 100%;
-  max-width: calc((100vh - 130px) / var(--rows, 4) * 0.76);
+  max-width: calc((100vh - 126px) / var(--rows, 4) * 0.72);
   padding: 4px;
   border-radius: 14px;
   background: linear-gradient(160deg, #475569 0%, #1e293b 45%, #0f172a 100%);
