@@ -211,6 +211,21 @@ export async function searchGames(query, { page = 1, signal } = {}) {
     }
 }
 
+export async function checkGameHasCharacters(gameId) {
+    const id = String(gameId);
+    if (BUILTIN_BY_ID.has(id)) {
+        return { ok: true, count: 30 };
+    }
+    try {
+        const res = await fetchWithTimeout(`/api/igdb/characters?ids=${encodeURIComponent(id)}`);
+        const data = await res.json();
+        const list = data?.byGame?.[id] || [];
+        return { ok: list.length > 0, count: list.length };
+    } catch {
+        return { ok: false, count: 0 };
+    }
+}
+
 export async function fetchGameCharacterPools(gameIds, { signal } = {}) {
     const result = new Map();
     if (!gameIds || gameIds.length === 0) return result;

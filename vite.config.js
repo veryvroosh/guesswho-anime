@@ -235,6 +235,8 @@ function igdbProxyPlugin(env) {
     const clientSecret = env.IGDB_CLIENT_SECRET || "";
     let cachedToken = null;
     let tokenExpiresAt = 0;
+    const gameCharsCache = new Map(); // gid -> { chars, expiresAt }
+    const CACHE_TTL_MS = 30 * 60 * 1000;
 
     async function getAccessToken() {
         if (!clientId || !clientSecret) {
@@ -363,10 +365,27 @@ function igdbProxyPlugin(env) {
                             return sendJson(res, 200, { byGame: {} });
                         }
 
+                        const now = Date.now();
+                        const byGame = {};
+                        const uncachedIds = [];
+
+                        for (const gid of rawIds) {
+                            const hit = gameCharsCache.get(gid);
+                            if (hit && hit.expiresAt > now) {
+                                byGame[gid] = hit.chars;
+                            } else {
+                                uncachedIds.push(gid);
+                            }
+                        }
+
+                        if (uncachedIds.length === 0) {
+                            return sendJson(res, 200, { byGame });
+                        }
+
                         // 1. Fetch game metadata (name, parent_game, wiki websites)
                         const gamesMeta = await queryIgdb(
                             "games",
-                            `fields id, name, parent_game, websites.url; where id = (${rawIds.join(",")}); limit 32;`
+                            `fields id, name, parent_game, websites.url; where id = (${uncachedIds.join(",")}); limit 32;`
                         );
                         const metaById = new Map(gamesMeta.map((g) => [g.id, g]));
 
@@ -387,13 +406,13 @@ function igdbProxyPlugin(env) {
                         }
 
                         // 2. Fetch IGDB native characters for all game IDs + parent IDs in parallel with Wiki lookups
-                        const allLookupIds = [...new Set([...rawIds, ...parentIds])];
+                        const allLookupIds = [...new Set([...uncachedIds, ...parentIds])];
                         const igdbCharsPromise = queryIgdb(
                             "characters",
                             `fields id, name, games, mug_shot.image_id; where games = (${allLookupIds.join(",")}) & mug_shot != null; limit 500;`
                         ).catch(() => []);
 
-                        const wikiPromises = rawIds.map(async (gid) => {
+                        const wikiPromises = uncachedIds.map(async (gid) => {
                             const game = metaById.get(gid);
                             const parent = game?.parent_game ? metaById.get(game.parent_game) : null;
                             const candidateBases = collectCandidateWikiBases(game, parent);
@@ -415,33 +434,35 @@ function igdbProxyPlugin(env) {
                         ]);
 
                         const wikiByGame = new Map(wikiEntries);
-                        const byGame = {};
 
-                        for (const gid of rawIds) {
+                        for (const gid of uncachedIds) {
                             const wikiList = wikiByGame.get(gid) || [];
+                            let resolved;
                             if (wikiList.length >= 4) {
-                                byGame[gid] = wikiList;
-                                continue;
+                                resolved = wikiList;
+                            } else {
+                                const parentId = metaById.get(gid)?.parent_game;
+                                const igdbList = igdbChars
+                                    .filter(
+                                        (c) =>
+                                            Array.isArray(c.games) &&
+                                            (c.games.includes(gid) ||
+                                                (parentId && c.games.includes(parentId))) &&
+                                            c.mug_shot?.image_id
+                                    )
+                                    .map((c) => ({
+                                        id: `igdb-${c.id}`,
+                                        name: c.name,
+                                        img: `https://images.igdb.com/igdb/image/upload/t_720p/${c.mug_shot.image_id}.jpg`,
+                                        fallbackImg: `https://images.igdb.com/igdb/image/upload/t_cover_big/${c.mug_shot.image_id}.jpg`,
+                                        favorites: 100,
+                                    }));
+
+                                resolved = wikiList.length >= igdbList.length ? wikiList : igdbList;
                             }
 
-                            const parentId = metaById.get(gid)?.parent_game;
-                            const igdbList = igdbChars
-                                .filter(
-                                    (c) =>
-                                        Array.isArray(c.games) &&
-                                        (c.games.includes(gid) ||
-                                            (parentId && c.games.includes(parentId))) &&
-                                        c.mug_shot?.image_id
-                                )
-                                .map((c) => ({
-                                    id: `igdb-${c.id}`,
-                                    name: c.name,
-                                    img: `https://images.igdb.com/igdb/image/upload/t_720p/${c.mug_shot.image_id}.jpg`,
-                                    fallbackImg: `https://images.igdb.com/igdb/image/upload/t_cover_big/${c.mug_shot.image_id}.jpg`,
-                                    favorites: 100,
-                                }));
-
-                            byGame[gid] = wikiList.length >= igdbList.length ? wikiList : igdbList;
+                            byGame[gid] = resolved;
+                            gameCharsCache.set(gid, { chars: resolved, expiresAt: now + CACHE_TTL_MS });
                         }
 
                         return sendJson(res, 200, { byGame });

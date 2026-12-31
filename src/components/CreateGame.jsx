@@ -8,7 +8,7 @@ import {
     getBoardSizeConfig,
 } from "../utils/boardCode.js";
 import { searchAnime } from "../utils/animeApi.js";
-import { checkIgdbStatus, searchGames } from "../utils/gameApi.js";
+import { checkGameHasCharacters, checkIgdbStatus, searchGames } from "../utils/gameApi.js";
 
 const SIZE_LIST = [BOARD_SIZES.small, BOARD_SIZES.medium, BOARD_SIZES.large];
 
@@ -78,9 +78,16 @@ function SearchBar({ variant, placeholder, value, onChange, onSubmit, loading })
     );
 }
 
-function ResultCard({ item, isSelected, disabled, onSelect }) {
+function ResultCard({ item, isSelected, isChecking, isUnavailable, disabled, onSelect }) {
+    let label = "Add";
+    if (isSelected) label = "Added";
+    else if (isChecking) label = "Checking characters...";
+    else if (isUnavailable) label = "No characters found";
+
     return (
-        <div className={`anime-card ${isSelected ? "is-selected" : ""}`}>
+        <div
+            className={`anime-card ${isSelected ? "is-selected" : ""} ${isUnavailable ? "is-unavailable" : ""}`}
+        >
             <div className="anime-name-img">
                 {item.img ? (
                     <img src={item.img} alt={item.title} loading="lazy" />
@@ -92,8 +99,13 @@ function ResultCard({ item, isSelected, disabled, onSelect }) {
                     <div className="anime-title">{item.title}</div>
                 </div>
             </div>
-            <button type="button" onClick={onSelect} disabled={isSelected || disabled}>
-                {isSelected ? "Added" : "Add"}
+            <button
+                type="button"
+                className={isUnavailable ? "unavailable-btn" : ""}
+                onClick={onSelect}
+                disabled={isSelected || isChecking || isUnavailable || disabled}
+            >
+                {label}
             </button>
         </div>
     );
@@ -140,6 +152,8 @@ function CreateGame() {
     const [loadingType, setLoadingType] = useState(null); // "anime" | "game" | null
     const [igdbConfigured, setIgdbConfigured] = useState(true);
 
+    const [checkingKeys, setCheckingKeys] = useState(() => new Set());
+    const [unavailableKeys, setUnavailableKeys] = useState(() => new Set());
     const [error, setError] = useState("");
     const [hasSearched, setHasSearched] = useState(false);
     const [code, setCode] = useState("");
@@ -251,9 +265,38 @@ function CreateGame() {
         }
     };
 
-    const handleSelect = (item) => {
-        if (selectedKeys.has(entryKey(item)) || selected.length >= sizeConfig.count) return;
-        setSelected((prev) => [...prev, item]);
+    const handleSelect = async (item) => {
+        const key = entryKey(item);
+        if (
+            selectedKeys.has(key) ||
+            selected.length >= sizeConfig.count ||
+            checkingKeys.has(key) ||
+            unavailableKeys.has(key)
+        ) {
+            return;
+        }
+
+        if (item.type === "game") {
+            setCheckingKeys((prev) => new Set(prev).add(key));
+            const { ok } = await checkGameHasCharacters(item.id);
+            setCheckingKeys((prev) => {
+                const next = new Set(prev);
+                next.delete(key);
+                return next;
+            });
+
+            if (!ok) {
+                setUnavailableKeys((prev) => new Set(prev).add(key));
+                return;
+            }
+        }
+
+        setSelected((prev) => {
+            if (prev.some((x) => entryKey(x) === key) || prev.length >= sizeConfig.count) {
+                return prev;
+            }
+            return [...prev, item];
+        });
         setCode("");
         setCopied(false);
     };
@@ -383,15 +426,20 @@ function CreateGame() {
                             </span>
                         </div>
                         <div id="search-results">
-                            {results.map((item) => (
-                                <ResultCard
-                                    key={entryKey(item)}
-                                    item={item}
-                                    isSelected={selectedKeys.has(entryKey(item))}
-                                    disabled={selected.length >= sizeConfig.count}
-                                    onSelect={() => handleSelect(item)}
-                                />
-                            ))}
+                            {results.map((item) => {
+                                const key = entryKey(item);
+                                return (
+                                    <ResultCard
+                                        key={key}
+                                        item={item}
+                                        isSelected={selectedKeys.has(key)}
+                                        isChecking={checkingKeys.has(key)}
+                                        isUnavailable={unavailableKeys.has(key)}
+                                        disabled={selected.length >= sizeConfig.count}
+                                        onSelect={() => handleSelect(item)}
+                                    />
+                                );
+                            })}
                         </div>
                         {hasNextPage && (
                             <div className="load-more-wrap">

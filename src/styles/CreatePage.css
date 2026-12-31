@@ -142,6 +142,17 @@
   background-color: rgba(34, 197, 94, 0.08);
 }
 
+.anime-card.is-unavailable {
+  opacity: 0.62;
+  border-color: rgba(248, 113, 113, 0.35);
+}
+
+.unavailable-btn {
+  background-color: rgba(239, 68, 68, 0.14);
+  border-color: rgba(248, 113, 113, 0.38);
+  color: #fca5a5;
+}
+
 .anime-name-img {
   display: flex;
   align-items: center;
