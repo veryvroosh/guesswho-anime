@@ -1,18 +1,18 @@
 # Guess Who? — Anime Edition
 
-An anime-themed **Guess Who** board game built with React, Vite, and the [Jikan (MyAnimeList) API](https://jikan.moe/). Pick any combination of anime to generate a 24-character board from their most popular characters, then share the short board code with a friend so both players get the exact same character pool.
+An anime-themed **Guess Who** board game built with React, Vite, and the [AniList GraphQL API](https://anilist.gitbook.io/anilist-apiv2-docs/). Pick any combination of anime to generate a 24-character board from their most popular characters, then share the short board code with a friend so both players get the exact same character pool.
 
 **Repository:** https://github.com/veryvroosh/guesswho-anime
 
 ## Features
 
-- **Multi-anime board builder**: Search anime via Jikan API v4 and select up to 24 shows for a single board.
+- **Multi-anime board builder**: Search anime via AniList and select up to 24 shows for a single board.
 - **Shareable board codes**: Selected MyAnimeList IDs are encoded into a compact base-62 code (e.g. `k-4i6-13n`) with one-click copy and direct play.
 - **Interactive Guess Who board**:
   - Click any character card to eliminate or restore them.
   - Automatic secret character assignment with **Hide/Show** and **Reroll** controls.
   - **Shuffle**, **Reset Board**, and live remaining-character counter.
-- **Rate-limit & duplicate safe**: Spaces Jikan character requests to avoid `429` errors, deduplicates characters across related series, and distributes all 24 slots evenly even when the number of anime doesn't divide 24.
+- **Fast & duplicate safe**: Fetches all selected anime characters in a single batched AniList query, deduplicates characters across related series, and distributes all 24 slots evenly even when the number of anime doesn't divide 24.
 
 ## How to Play
 
@@ -47,4 +47,4 @@ Then open the local URL printed by Vite (usually `http://localhost:5173`).
 
 - React 19 + React Router 7
 - Vite 7
-- [Jikan API v4](https://docs.api.jikan.moe/) (unofficial MyAnimeList REST API)
+- [AniList GraphQL API](https://anilist.gitbook.io/anilist-apiv2-docs/)

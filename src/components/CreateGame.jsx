@@ -2,7 +2,7 @@ import { Link, useNavigate } from "react-router";
 import { useEffect, useRef, useState } from "react";
 import "../styles/CreatePage.css";
 import { encodeAnimeIds, MAX_ANIMES } from "../utils/boardCode.js";
-import { searchAnime } from "../utils/jikan.js";
+import { searchAnime } from "../utils/animeApi.js";
 
 function Search({ searchParams, setSearchParams, onSearch, loading }) {
     return (
@@ -168,7 +168,7 @@ function CreateGame() {
             <main id="search-results-section">
                 {error && <div className="status-banner error">{error}</div>}
                 {loading ? (
-                    <div className="empty-state">Searching MyAnimeList...</div>
+                    <div className="empty-state">Searching anime...</div>
                 ) : results.length === 0 ? (
                     <div className="empty-state">
                         {hasSearched

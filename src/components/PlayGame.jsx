@@ -2,7 +2,7 @@ import { Link, useSearchParams } from "react-router";
 import { useEffect, useState } from "react";
 import "../styles/PlayPage.css";
 import { decodeAnimeIds } from "../utils/boardCode.js";
-import { fetchBoardCharacters, shuffleArray } from "../utils/jikan.js";
+import { fetchBoardCharacters, shuffleArray } from "../utils/animeApi.js";
 
 function CharCard({ name, img, eliminated, onToggle }) {
     return (
@@ -112,7 +112,6 @@ function PlayGame() {
     const [hideSecret, setHideSecret] = useState(false);
 
     const [loading, setLoading] = useState(false);
-    const [progress, setProgress] = useState({ loaded: 0, total: 0 });
     const [error, setError] = useState(() => {
         if (!initialCode.trim()) return "";
         try {
@@ -160,11 +159,9 @@ function PlayGame() {
         setChars([]);
         setEliminatedIds(new Set());
         setSecretChar(null);
-        setProgress({ loaded: 0, total: animeIDs.length });
 
         fetchBoardCharacters(animeIDs, {
             signal: controller.signal,
-            onProgress: (loaded, total) => setProgress({ loaded, total }),
         })
             .then((boardChars) => {
                 if (controller.signal.aborted) return;
@@ -177,7 +174,7 @@ function PlayGame() {
             })
             .catch((err) => {
                 if (err.name === "AbortError") return;
-                setError(err.message || "Failed to load characters from Jikan API.");
+                setError(err.message || "Failed to load characters.");
             })
             .finally(() => {
                 if (!controller.signal.aborted) {
@@ -259,12 +256,7 @@ function PlayGame() {
 
                 {ongoing && loading && (
                     <div className="loading-box">
-                        <p>
-                            Loading characters ({progress.loaded} / {progress.total} anime)...
-                        </p>
-                        <span className="muted-text">
-                            Spaced slightly to respect the Jikan API rate limit.
-                        </span>
+                        <p>Loading board characters...</p>
                     </div>
                 )}
 
