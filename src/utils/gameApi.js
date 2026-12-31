@@ -155,53 +155,57 @@ function matchBuiltinGames(query) {
     ).map(({ type, id, title, img }) => ({ type, id, title, img }));
 }
 
-export async function searchGames(query, { signal } = {}) {
+export async function searchGames(query, { page = 1, signal } = {}) {
     const trimmed = query.trim();
-    if (!trimmed) return { results: [], igdbConfigured: true };
+    if (!trimmed) return { results: [], hasNextPage: false, igdbConfigured: true };
 
-    const builtinMatches = matchBuiltinGames(trimmed);
+    const builtinMatches = page === 1 ? matchBuiltinGames(trimmed) : [];
     const seen = new Set(builtinMatches.map((g) => g.id));
     const combined = [...builtinMatches];
 
     try {
-        const res = await fetch(`/api/igdb/search?q=${encodeURIComponent(trimmed)}`, { signal });
+        const res = await fetch(
+            `/api/igdb/search?q=${encodeURIComponent(trimmed)}&page=${page}`,
+            { signal }
+        );
 
         if (res.status === 503) {
-            return { results: combined.slice(0, 9), igdbConfigured: false };
+            return { results: combined, hasNextPage: false, igdbConfigured: false };
         }
 
         if (!res.ok) {
             const errBody = await res.json().catch(() => ({}));
             if (combined.length > 0) {
-                return { results: combined.slice(0, 9), igdbConfigured: true };
+                return { results: combined, hasNextPage: false, igdbConfigured: true };
             }
             throw new Error(errBody.message || `IGDB search failed (${res.status})`);
         }
 
         const data = await res.json();
-        const igdbGames = (data?.games || [])
-            .sort((a, b) => (b.total_rating_count || 0) - (a.total_rating_count || 0))
-            .map((g) => ({
-                type: "game",
-                id: String(g.id),
-                title: g.name,
-                img: g.cover?.image_id
-                    ? `https://images.igdb.com/igdb/image/upload/t_cover_big/${g.cover.image_id}.jpg`
-                    : "",
-            }));
+        const igdbGames = (data?.games || []).map((g) => ({
+            type: "game",
+            id: String(g.id),
+            title: g.name,
+            img: g.cover?.image_id
+                ? `https://images.igdb.com/igdb/image/upload/t_cover_big/${g.cover.image_id}.jpg`
+                : "",
+        }));
 
         for (const game of igdbGames) {
             if (seen.has(game.id)) continue;
             seen.add(game.id);
             combined.push(game);
-            if (combined.length >= 9) break;
         }
 
-        return { results: combined, igdbConfigured: true };
+        return {
+            results: combined,
+            hasNextPage: Boolean(data?.hasNextPage),
+            igdbConfigured: true,
+        };
     } catch (err) {
         if (err.name === "AbortError") throw err;
         if (combined.length > 0) {
-            return { results: combined, igdbConfigured: false };
+            return { results: combined, hasNextPage: false, igdbConfigured: false };
         }
         throw err;
     }
@@ -249,6 +253,7 @@ export async function fetchGameCharacterPools(gameIds, { signal } = {}) {
                             img: c.img,
                             fallbackImg: c.fallbackImg || c.img,
                             favorites: c.favorites || 100,
+                            scoreType: c.scoreType || "uniform",
                             role: "MAIN",
                         }))
                         .sort((a, b) => (b.favorites - a.favorites) || a.id.localeCompare(b.id));

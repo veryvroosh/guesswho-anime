@@ -5,8 +5,11 @@ const SHIKIMORI_URL = "https://shikimori.one/api/graphql";
 const REQUEST_TIMEOUT_MS = 12000;
 
 const SEARCH_QUERY = `
-query ($search: String) {
-  Page(perPage: 12) {
+query ($search: String, $page: Int, $perPage: Int) {
+  Page(page: $page, perPage: $perPage) {
+    pageInfo {
+      hasNextPage
+    }
     media(search: $search, type: ANIME, sort: [POPULARITY_DESC]) {
       id
       idMal
@@ -317,22 +320,29 @@ export function weightedSampleWithoutReplacement(pool, count, rng) {
     return chosen;
 }
 
-export async function searchAnime(query, { signal } = {}) {
+export async function searchAnime(query, { page = 1, perPage = 30, signal } = {}) {
     const trimmed = query.trim();
-    if (!trimmed) return [];
+    if (!trimmed) return { results: [], hasNextPage: false };
 
-    const data = await postGraphQL(ANILIST_URL, SEARCH_QUERY, { search: trimmed }, { signal });
+    const data = await postGraphQL(
+        ANILIST_URL,
+        SEARCH_QUERY,
+        { search: trimmed, page, perPage },
+        { signal }
+    );
     const media = data?.Page?.media || [];
+    const hasNextPage = Boolean(data?.Page?.pageInfo?.hasNextPage);
 
-    return media
+    const results = media
         .filter((item) => item.idMal != null)
-        .slice(0, 9)
         .map((item) => ({
             type: "anime",
             id: String(item.idMal),
             title: item.title?.english || item.title?.romaji || "Untitled",
             img: item.coverImage?.large || item.coverImage?.medium || "",
         }));
+
+    return { results, hasNextPage };
 }
 
 export async function fetchAnimeCharacterPools(animeIds, { signal } = {}) {

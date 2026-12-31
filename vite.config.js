@@ -87,29 +87,51 @@ async function fetchWikiCharactersForGame(baseUrl, gameName) {
 
         if (top45.length === 0) return [];
 
-        // 3. Fetch portraits for the top 45 most prominent characters in ONE request
+        // 3. Fetch portraits + templates for the top 45 most prominent pages in ONE request
         const pageIds = top45.map((p) => p.pageid).join("|");
-        const imgJson = await fetchMediaWikiJson(
-            `${baseUrl}/api.php?action=query&pageids=${pageIds}&prop=pageimages&piprop=thumbnail|original&pithumbsize=450&format=json`
+        const detailJson = await fetchMediaWikiJson(
+            `${baseUrl}/api.php?action=query&pageids=${pageIds}&prop=pageimages|templates&piprop=thumbnail|original&pithumbsize=450&tllimit=500&format=json`
         );
-        const imgPages = imgJson?.query?.pages || {};
+        const detailPages = detailJson?.query?.pages || {};
 
-        return top45
+        const isCharTemplate = (t) =>
+            /infobox|character|npc|charbox|boss|person|playable|companion/i.test(t || "");
+
+        const enriched = top45
             .map((p) => {
-                const img =
-                    imgPages[p.pageid]?.thumbnail?.source ||
-                    imgPages[p.pageid]?.original?.source ||
-                    "";
+                const dp = detailPages[p.pageid];
+                const img = dp?.thumbnail?.source || dp?.original?.source || "";
                 if (!img) return null;
+                const templates = (dp?.templates || []).map((t) => t.title || "");
+                const hasCharTemplate = templates.some(isCharTemplate);
                 return {
                     id: `wiki-${p.pageid}`,
                     name: cleanCharacterTitle(p.title),
                     img,
-                    fallbackImg: imgPages[p.pageid]?.original?.source || img,
+                    fallbackImg: dp?.original?.source || img,
                     favorites: p.length || 100,
+                    scoreType: "wiki",
+                    hasCharTemplate,
                 };
             })
             .filter(Boolean);
+
+        // Filter out non-character lore/group pages (e.g. "Lords", "Lords of Cinder")
+        // whenever the wiki uses character/boss infobox templates
+        const withTemplate = enriched.filter((c) => c.hasCharTemplate);
+        const filtered =
+            withTemplate.length >= Math.min(8, Math.ceil(enriched.length * 0.4))
+                ? withTemplate
+                : enriched;
+
+        return filtered.map((c) => ({
+            id: c.id,
+            name: c.name,
+            img: c.img,
+            fallbackImg: c.fallbackImg,
+            favorites: c.favorites,
+            scoreType: c.scoreType,
+        }));
     } catch {
         return [];
     }
@@ -203,32 +225,38 @@ function igdbProxyPlugin(env) {
 
                     if (url.pathname === "/api/igdb/search") {
                         const q = (url.searchParams.get("q") || "").trim().replace(/"/g, '\\"');
-                        if (!q) return sendJson(res, 200, { games: [] });
+                        const page = Math.max(1, parseInt(url.searchParams.get("page") || "1", 10) || 1);
+                        const pageSize = 30;
+                        const offset = (page - 1) * pageSize;
+
+                        if (!q) return sendJson(res, 200, { games: [], hasNextPage: false });
 
                         // Primary: substring match sorted by popularity (total_rating_count desc)
                         const popularMatches = await queryIgdb(
                             "games",
-                            `fields id, name, cover.image_id, total_rating_count, first_release_date; where name ~ *"${q}"* & game_type = (0, 8, 9, 10) & version_parent = null & cover != null; sort total_rating_count desc; limit 15;`
+                            `fields id, name, cover.image_id, total_rating_count, first_release_date; where name ~ *"${q}"* & game_type = (0, 8, 9, 10) & version_parent = null & cover != null; sort total_rating_count desc; limit ${pageSize + 1}; offset ${offset};`
                         );
 
-                        const byId = new Map(popularMatches.map((g) => [g.id, g]));
+                        const hasNextPage = popularMatches.length > pageSize;
+                        const slice = popularMatches.slice(0, pageSize);
+                        const byId = new Map(slice.map((g) => [g.id, g]));
 
-                        // Fallback: IGDB full-text search if substring found fewer than 6 results
-                        if (byId.size < 6) {
+                        // Fallback on page 1: IGDB full-text search if substring found fewer than 6 results
+                        if (page === 1 && byId.size < 6) {
                             const textMatches = await queryIgdb(
                                 "games",
-                                `search "${q}"; fields id, name, cover.image_id, total_rating_count, first_release_date; where game_type = (0, 8, 9, 10) & version_parent = null & cover != null; limit 20;`
+                                `search "${q}"; fields id, name, cover.image_id, total_rating_count, first_release_date; where game_type = (0, 8, 9, 10) & version_parent = null & cover != null; limit 30;`
                             );
                             for (const g of textMatches) {
                                 if (!byId.has(g.id)) byId.set(g.id, g);
                             }
                         }
 
-                        const games = [...byId.values()]
-                            .sort((a, b) => (b.total_rating_count || 0) - (a.total_rating_count || 0))
-                            .slice(0, 15);
+                        const games = [...byId.values()].sort(
+                            (a, b) => (b.total_rating_count || 0) - (a.total_rating_count || 0)
+                        );
 
-                        return sendJson(res, 200, { games });
+                        return sendJson(res, 200, { games, hasNextPage });
                     }
 
                     if (url.pathname === "/api/igdb/characters") {

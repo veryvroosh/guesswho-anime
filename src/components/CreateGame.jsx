@@ -133,6 +133,10 @@ function CreateGame() {
 
     const [animeQuery, setAnimeQuery] = useState("");
     const [gameQuery, setGameQuery] = useState("");
+    const [activeQuery, setActiveQuery] = useState("");
+    const [page, setPage] = useState(1);
+    const [hasNextPage, setHasNextPage] = useState(false);
+    const [loadingMore, setLoadingMore] = useState(false);
     const [loadingType, setLoadingType] = useState(null); // "anime" | "game" | null
     const [igdbConfigured, setIgdbConfigured] = useState(true);
 
@@ -161,12 +165,19 @@ function CreateGame() {
 
         setLoadingType("anime");
         setResultsType("anime");
+        setActiveQuery(trimmed);
+        setPage(1);
+        setHasNextPage(false);
         setError("");
         setHasSearched(true);
 
         try {
-            const topResults = await searchAnime(trimmed, { signal: controller.signal });
-            setResults(topResults);
+            const { results: pageResults, hasNextPage: more } = await searchAnime(trimmed, {
+                page: 1,
+                signal: controller.signal,
+            });
+            setResults(pageResults);
+            setHasNextPage(more);
         } catch (err) {
             if (err.name === "AbortError") return;
             setError(err.message || "Failed to search anime. Try again.");
@@ -188,16 +199,21 @@ function CreateGame() {
 
         setLoadingType("game");
         setResultsType("game");
+        setActiveQuery(trimmed);
+        setPage(1);
+        setHasNextPage(false);
         setError("");
         setHasSearched(true);
 
         try {
-            const { results: gameResults, igdbConfigured: configured } = await searchGames(
-                trimmed,
-                { signal: controller.signal }
-            );
+            const {
+                results: gameResults,
+                hasNextPage: more,
+                igdbConfigured: configured,
+            } = await searchGames(trimmed, { page: 1, signal: controller.signal });
             setIgdbConfigured(configured);
             setResults(gameResults);
+            setHasNextPage(more);
         } catch (err) {
             if (err.name === "AbortError") return;
             setError(err.message || "Failed to search video games. Try again.");
@@ -206,6 +222,32 @@ function CreateGame() {
             if (!controller.signal.aborted) {
                 setLoadingType(null);
             }
+        }
+    };
+
+    const handleLoadMore = async () => {
+        if (!hasNextPage || loadingMore || !activeQuery) return;
+        const nextPage = page + 1;
+        setLoadingMore(true);
+        setError("");
+
+        try {
+            const res =
+                resultsType === "game"
+                    ? await searchGames(activeQuery, { page: nextPage })
+                    : await searchAnime(activeQuery, { page: nextPage });
+
+            setResults((prev) => {
+                const seen = new Set(prev.map(entryKey));
+                const fresh = res.results.filter((item) => !seen.has(entryKey(item)));
+                return [...prev, ...fresh];
+            });
+            setPage(nextPage);
+            setHasNextPage(res.hasNextPage);
+        } catch (err) {
+            setError(err.message || "Failed to load more results.");
+        } finally {
+            setLoadingMore(false);
         }
     };
 
@@ -351,6 +393,18 @@ function CreateGame() {
                                 />
                             ))}
                         </div>
+                        {hasNextPage && (
+                            <div className="load-more-wrap">
+                                <button
+                                    type="button"
+                                    className="load-more-btn"
+                                    onClick={handleLoadMore}
+                                    disabled={loadingMore}
+                                >
+                                    {loadingMore ? "Loading more..." : "Load More Results"}
+                                </button>
+                            </div>
+                        )}
                     </>
                 )}
             </main>

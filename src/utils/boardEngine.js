@@ -15,6 +15,52 @@ import { fetchGameCharacterPools } from "./gameApi.js";
  * - Uses adaptive relevance-weighted sampling for anime and seeded random sampling
  *   for video games so both players get the exact same character pool from one code.
  */
+function buildWikiRelevantPool(characters, quota) {
+    if (characters.length === 0) return [];
+    const topLen = Math.max(1, characters[0]?.favorites || 1);
+    const minPool = Math.min(characters.length, Math.max(quota + 4, 12));
+    const maxPool = Math.min(characters.length, Math.max(quota * 2, 22));
+
+    const pool = [];
+    for (let i = 0; i < characters.length && pool.length < maxPool; i++) {
+        const char = characters[i];
+        if (i < minPool || char.favorites >= topLen * 0.25) {
+            pool.push(char);
+        }
+    }
+    return pool;
+}
+
+function sampleWikiWeighted(pool, count, rng) {
+    if (count <= 0 || pool.length === 0) return [];
+    if (pool.length <= count) return [...pool];
+
+    const remaining = pool.map((char) => ({
+        char,
+        // Stronger popularity weighting for wiki article lengths so main characters dominate
+        weight: Math.pow(Math.max(char.favorites, 1), 1.25),
+    }));
+
+    const chosen = [];
+    for (let k = 0; k < count && remaining.length > 0; k++) {
+        let totalWeight = 0;
+        for (const entry of remaining) totalWeight += entry.weight;
+
+        let target = rng() * totalWeight;
+        let pickIdx = remaining.length - 1;
+        for (let i = 0; i < remaining.length; i++) {
+            target -= remaining[i].weight;
+            if (target <= 0) {
+                pickIdx = i;
+                break;
+            }
+        }
+        chosen.push(remaining[pickIdx].char);
+        remaining.splice(pickIdx, 1);
+    }
+    return chosen;
+}
+
 export async function fetchMixedBoardCharacters(entries, { boardSize = 24, seed = 1337, signal } = {}) {
     if (!entries || entries.length === 0) return [];
 
@@ -58,15 +104,14 @@ export async function fetchMixedBoardCharacters(entries, { boardSize = 24, seed 
         let selected;
         let pool;
 
-        const hasWeightedScores =
-            available.length > 1 &&
-            available[0].favorites !== available[available.length - 1].favorites;
-
-        if (entry.type === "anime" || hasWeightedScores) {
+        if (entry.type === "anime") {
             pool = buildRelevantPool(available, quota);
             selected = weightedSampleWithoutReplacement(pool, quota, rng);
+        } else if (available[0]?.scoreType === "wiki") {
+            pool = buildWikiRelevantPool(available, quota);
+            selected = sampleWikiWeighted(pool, quota, rng);
         } else {
-            // Uniform rosters (e.g. Valorant agents, LoL champions, Overwatch heroes)
+            // Uniform rosters (e.g. Valorant agents, LoL champions, Overwatch heroes, IGDB mugshots)
             pool = available;
             selected = shuffleArray(pool, rng).slice(0, quota);
         }
