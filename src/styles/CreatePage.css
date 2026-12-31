@@ -12,12 +12,13 @@
 #createpage::before {
   content: "";
   position: fixed;
-  inset: -40px;
-  background-image: url("../imgs/tel aviv-Photoroom.png");
+  inset: -24px;
+  background-image: url("../imgs/tel-aviv official.png");
   background-size: cover;
-  background-position: center;
-  transform: scale(1.42);
-  filter: blur(4px);
+  background-position: center bottom;
+  transform-origin: center bottom;
+  transform: scale(1.55);
+  filter: blur(3px);
   z-index: -2;
   pointer-events: none;
 }
@@ -26,7 +27,7 @@
   content: "";
   position: fixed;
   inset: 0;
-  background: rgba(239, 230, 213, 0.48);
+  background: rgba(239, 230, 213, 0.28);
   z-index: -1;
   pointer-events: none;
 }
