@@ -17,22 +17,64 @@
   gap: 1.15rem;
 }
 
-.dual-search-bars {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.7rem;
+.unified-search-group {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
   flex: 1;
-  max-width: 780px;
+  max-width: 720px;
+}
+
+.mode-switcher {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px;
+  background-color: rgba(10, 13, 22, 0.9);
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  flex-shrink: 0;
+}
+
+.mode-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.42rem 0.85rem;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--muted);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 8px;
+}
+
+.mode-tab:hover:not(:disabled) {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.05);
+  border-color: transparent;
+}
+
+.mode-tab-anime.active {
+  color: #e0e7ff;
+  background: rgba(99, 102, 241, 0.24);
+  border-color: rgba(129, 140, 248, 0.5);
+}
+
+.mode-tab-game.active {
+  color: #d1fae5;
+  background: rgba(16, 185, 129, 0.22);
+  border-color: rgba(52, 211, 153, 0.5);
 }
 
 .search-form {
+  flex: 1;
   display: flex;
   align-items: center;
   gap: 0.45rem;
-  padding: 0.25rem 0.3rem 0.25rem 0.65rem;
-  background-color: rgba(10, 13, 22, 0.85);
+  padding: 0.22rem 0.28rem 0.22rem 0.75rem;
+  background-color: rgba(10, 13, 22, 0.88);
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: 11px;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
@@ -68,7 +110,7 @@
   min-width: 0;
   border: none;
   background: transparent;
-  padding: 0.38rem 0.25rem;
+  padding: 0.42rem 0.25rem;
   box-shadow: none;
 }
 
@@ -78,9 +120,31 @@
 }
 
 .search-form button {
-  padding: 0.4rem 0.75rem;
-  font-size: 0.82rem;
-  border-radius: 7px;
+  padding: 0.42rem 0.95rem;
+  font-size: 0.84rem;
+  border-radius: 8px;
+}
+
+.search-submit-anime {
+  background: rgba(99, 102, 241, 0.26);
+  border-color: rgba(129, 140, 248, 0.45);
+  color: #e0e7ff;
+}
+
+.search-submit-anime:hover:not(:disabled) {
+  background: rgba(99, 102, 241, 0.42);
+  border-color: #818cf8;
+}
+
+.search-submit-game {
+  background: rgba(16, 185, 129, 0.24);
+  border-color: rgba(52, 211, 153, 0.45);
+  color: #d1fae5;
+}
+
+.search-submit-game:hover:not(:disabled) {
+  background: rgba(16, 185, 129, 0.38);
+  border-color: #34d399;
 }
 
 #search-results-section {

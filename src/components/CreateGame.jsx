@@ -39,6 +39,20 @@ const QUICK_TEST_PRESET = [
     },
 ];
 
+function createEmptyTabState() {
+    return {
+        query: "",
+        activeQuery: "",
+        results: [],
+        page: 1,
+        hasNextPage: false,
+        hasSearched: false,
+        loading: false,
+        loadingMore: false,
+        error: "",
+    };
+}
+
 function entryKey(item) {
     return `${item.type}:${item.id}`;
 }
@@ -50,31 +64,6 @@ function TypeTag({ type }) {
             <span className="tag-dot" />
             {isGame ? "Game" : "Anime"}
         </span>
-    );
-}
-
-function SearchBar({ variant, placeholder, value, onChange, onSubmit, loading }) {
-    const isGame = variant === "game";
-    return (
-        <form
-            className={`search-form ${isGame ? "search-game" : "search-anime"}`}
-            onSubmit={(e) => {
-                e.preventDefault();
-                onSubmit();
-            }}
-        >
-            <span className={`search-kind-dot ${isGame ? "dot-game" : "dot-anime"}`} />
-            <input
-                type="text"
-                placeholder={placeholder}
-                value={value}
-                onChange={(e) => onChange(e.target.value)}
-                aria-label={placeholder}
-            />
-            <button type="submit" disabled={loading || !value.trim()}>
-                {loading ? "..." : "Search"}
-            </button>
-        </form>
     );
 }
 
@@ -138,130 +127,127 @@ function SelectedCard({ item, onRemove }) {
 
 function CreateGame() {
     const navigate = useNavigate();
-    const [results, setResults] = useState([]);
-    const [resultsType, setResultsType] = useState("anime");
+    const [activeTab, setActiveTab] = useState("anime"); // "anime" | "game"
+    const [tabs, setTabs] = useState(() => ({
+        anime: createEmptyTabState(),
+        game: createEmptyTabState(),
+    }));
+
     const [selected, setSelected] = useState([]);
     const [boardSize, setBoardSize] = useState("medium");
-
-    const [animeQuery, setAnimeQuery] = useState("");
-    const [gameQuery, setGameQuery] = useState("");
-    const [activeQuery, setActiveQuery] = useState("");
-    const [page, setPage] = useState(1);
-    const [hasNextPage, setHasNextPage] = useState(false);
-    const [loadingMore, setLoadingMore] = useState(false);
-    const [loadingType, setLoadingType] = useState(null); // "anime" | "game" | null
     const [igdbConfigured, setIgdbConfigured] = useState(true);
-
     const [checkingKeys, setCheckingKeys] = useState(() => new Set());
     const [unavailableKeys, setUnavailableKeys] = useState(() => new Set());
-    const [error, setError] = useState("");
-    const [hasSearched, setHasSearched] = useState(false);
     const [code, setCode] = useState("");
     const [copied, setCopied] = useState(false);
-    const abortRef = useRef(null);
+
+    const abortRef = useRef({ anime: null, game: null });
+    const searchInputRef = useRef(null);
 
     useEffect(() => {
         checkIgdbStatus().then(({ configured }) => setIgdbConfigured(configured));
-        return () => abortRef.current?.abort();
+        const controllers = abortRef.current;
+        return () => {
+            controllers.anime?.abort();
+            controllers.game?.abort();
+        };
     }, []);
 
+    const current = tabs[activeTab];
     const sizeConfig = getBoardSizeConfig(boardSize);
     const selectedKeys = new Set(selected.map(entryKey));
     const overLimit = selected.length > sizeConfig.count;
 
-    const handleAnimeSearch = async () => {
-        const trimmed = animeQuery.trim();
-        if (!trimmed) return;
-
-        abortRef.current?.abort();
-        const controller = new AbortController();
-        abortRef.current = controller;
-
-        setLoadingType("anime");
-        setResultsType("anime");
-        setActiveQuery(trimmed);
-        setPage(1);
-        setHasNextPage(false);
-        setError("");
-        setHasSearched(true);
-
-        try {
-            const { results: pageResults, hasNextPage: more } = await searchAnime(trimmed, {
-                page: 1,
-                signal: controller.signal,
-            });
-            setResults(pageResults);
-            setHasNextPage(more);
-        } catch (err) {
-            if (err.name === "AbortError") return;
-            setError(err.message || "Failed to search anime. Try again.");
-            setResults([]);
-        } finally {
-            if (!controller.signal.aborted) {
-                setLoadingType(null);
-            }
-        }
+    const updateTab = (tabKey, patch) => {
+        setTabs((prev) => ({
+            ...prev,
+            [tabKey]: {
+                ...prev[tabKey],
+                ...(typeof patch === "function" ? patch(prev[tabKey]) : patch),
+            },
+        }));
     };
 
-    const handleGameSearch = async () => {
-        const trimmed = gameQuery.trim();
+    const handleTabSwitch = (nextTab) => {
+        setActiveTab(nextTab);
+        searchInputRef.current?.focus();
+    };
+
+    const handleSearch = async (e) => {
+        e?.preventDefault();
+        const tabKey = activeTab;
+        const trimmed = tabs[tabKey].query.trim();
         if (!trimmed) return;
 
-        abortRef.current?.abort();
+        abortRef.current[tabKey]?.abort();
         const controller = new AbortController();
-        abortRef.current = controller;
+        abortRef.current[tabKey] = controller;
 
-        setLoadingType("game");
-        setResultsType("game");
-        setActiveQuery(trimmed);
-        setPage(1);
-        setHasNextPage(false);
-        setError("");
-        setHasSearched(true);
+        updateTab(tabKey, {
+            loading: true,
+            error: "",
+            hasSearched: true,
+            activeQuery: trimmed,
+            page: 1,
+            hasNextPage: false,
+        });
 
         try {
-            const {
-                results: gameResults,
-                hasNextPage: more,
-                igdbConfigured: configured,
-            } = await searchGames(trimmed, { page: 1, signal: controller.signal });
-            setIgdbConfigured(configured);
-            setResults(gameResults);
-            setHasNextPage(more);
+            if (tabKey === "game") {
+                const {
+                    results: gameResults,
+                    hasNextPage: more,
+                    igdbConfigured: configured,
+                } = await searchGames(trimmed, { page: 1, signal: controller.signal });
+                setIgdbConfigured(configured);
+                updateTab(tabKey, { results: gameResults, hasNextPage: more });
+            } else {
+                const { results: animeResults, hasNextPage: more } = await searchAnime(trimmed, {
+                    page: 1,
+                    signal: controller.signal,
+                });
+                updateTab(tabKey, { results: animeResults, hasNextPage: more });
+            }
         } catch (err) {
             if (err.name === "AbortError") return;
-            setError(err.message || "Failed to search video games. Try again.");
-            setResults([]);
+            updateTab(tabKey, {
+                error: err.message || `Failed to search ${tabKey === "game" ? "video games" : "anime"}.`,
+                results: [],
+            });
         } finally {
             if (!controller.signal.aborted) {
-                setLoadingType(null);
+                updateTab(tabKey, { loading: false });
             }
         }
     };
 
     const handleLoadMore = async () => {
-        if (!hasNextPage || loadingMore || !activeQuery) return;
-        const nextPage = page + 1;
-        setLoadingMore(true);
-        setError("");
+        const tabKey = activeTab;
+        const tab = tabs[tabKey];
+        if (!tab.hasNextPage || tab.loadingMore || !tab.activeQuery) return;
+
+        const nextPage = tab.page + 1;
+        updateTab(tabKey, { loadingMore: true, error: "" });
 
         try {
             const res =
-                resultsType === "game"
-                    ? await searchGames(activeQuery, { page: nextPage })
-                    : await searchAnime(activeQuery, { page: nextPage });
+                tabKey === "game"
+                    ? await searchGames(tab.activeQuery, { page: nextPage })
+                    : await searchAnime(tab.activeQuery, { page: nextPage });
 
-            setResults((prev) => {
-                const seen = new Set(prev.map(entryKey));
+            updateTab(tabKey, (prev) => {
+                const seen = new Set(prev.results.map(entryKey));
                 const fresh = res.results.filter((item) => !seen.has(entryKey(item)));
-                return [...prev, ...fresh];
+                return {
+                    results: [...prev.results, ...fresh],
+                    page: nextPage,
+                    hasNextPage: res.hasNextPage,
+                };
             });
-            setPage(nextPage);
-            setHasNextPage(res.hasNextPage);
         } catch (err) {
-            setError(err.message || "Failed to load more results.");
+            updateTab(tabKey, { error: err.message || "Failed to load more results." });
         } finally {
-            setLoadingMore(false);
+            updateTab(tabKey, { loadingMore: false });
         }
     };
 
@@ -347,7 +333,9 @@ function CreateGame() {
             setCopied(true);
             setTimeout(() => setCopied(false), 2000);
         } catch {
-            setError("Could not copy automatically — select and copy the code manually.");
+            updateTab(activeTab, {
+                error: "Could not copy automatically — select and copy the code manually.",
+            });
         }
     };
 
@@ -363,6 +351,8 @@ function CreateGame() {
         navigate(`/play?code=${encodeURIComponent(boardCode)}`);
     };
 
+    const isGameTab = activeTab === "game";
+
     return (
         <div id="createpage">
             <header id="create-header">
@@ -370,23 +360,54 @@ function CreateGame() {
                     Guess Who? <span>Anime &amp; Games</span>
                 </Link>
 
-                <div className="dual-search-bars">
-                    <SearchBar
-                        variant="anime"
-                        placeholder="Search anime..."
-                        value={animeQuery}
-                        onChange={setAnimeQuery}
-                        onSubmit={handleAnimeSearch}
-                        loading={loadingType === "anime"}
-                    />
-                    <SearchBar
-                        variant="game"
-                        placeholder="Search video games..."
-                        value={gameQuery}
-                        onChange={setGameQuery}
-                        onSubmit={handleGameSearch}
-                        loading={loadingType === "game"}
-                    />
+                <div className="unified-search-group">
+                    <div className="mode-switcher" role="tablist" aria-label="Search category">
+                        <button
+                            type="button"
+                            role="tab"
+                            aria-selected={!isGameTab}
+                            className={`mode-tab mode-tab-anime ${!isGameTab ? "active" : ""}`}
+                            onClick={() => handleTabSwitch("anime")}
+                        >
+                            <span className="search-kind-dot dot-anime" />
+                            Anime
+                        </button>
+                        <button
+                            type="button"
+                            role="tab"
+                            aria-selected={isGameTab}
+                            className={`mode-tab mode-tab-game ${isGameTab ? "active" : ""}`}
+                            onClick={() => handleTabSwitch("game")}
+                        >
+                            <span className="search-kind-dot dot-game" />
+                            Games
+                        </button>
+                    </div>
+
+                    <form
+                        className={`search-form ${isGameTab ? "search-game" : "search-anime"}`}
+                        onSubmit={handleSearch}
+                    >
+                        <input
+                            ref={searchInputRef}
+                            type="text"
+                            placeholder={
+                                isGameTab
+                                    ? "Search video games (e.g. Cyberpunk 2077, Hollow Knight, GTA V)..."
+                                    : "Search anime (e.g. Blue Lock, Vinland Saga, Attack on Titan)..."
+                            }
+                            value={current.query}
+                            onChange={(e) => updateTab(activeTab, { query: e.target.value })}
+                            aria-label={isGameTab ? "Search video games" : "Search anime"}
+                        />
+                        <button
+                            type="submit"
+                            className={isGameTab ? "search-submit-game" : "search-submit-anime"}
+                            disabled={current.loading || !current.query.trim()}
+                        >
+                            {current.loading ? "Searching..." : "Search"}
+                        </button>
+                    </form>
                 </div>
 
                 <Link to="/play" className="nav-btn">
@@ -395,9 +416,9 @@ function CreateGame() {
             </header>
 
             <main id="search-results-section">
-                {error && <div className="status-banner error">{error}</div>}
+                {current.error && <div className="status-banner error">{current.error}</div>}
 
-                {resultsType === "game" && !igdbConfigured && (
+                {isGameTab && !igdbConfigured && (
                     <div className="status-banner info">
                         Built-in live games work out of the box:{" "}
                         <strong>VALORANT</strong>, <strong>League of Legends</strong>, and{" "}
@@ -407,26 +428,29 @@ function CreateGame() {
                     </div>
                 )}
 
-                {loadingType ? (
+                {current.loading ? (
                     <div className="empty-state">
-                        Searching {loadingType === "game" ? "video games" : "anime"}...
+                        Searching {isGameTab ? "video games" : "anime"}...
                     </div>
-                ) : results.length === 0 ? (
+                ) : current.results.length === 0 ? (
                     <div className="empty-state">
-                        {hasSearched
-                            ? `No ${resultsType === "game" ? "video games" : "anime"} found. Try a different title.`
-                            : "Search for anime or video games above — mix and match both on the same board!"}
+                        {current.hasSearched
+                            ? `No ${isGameTab ? "video games" : "anime"} found. Try a different title.`
+                            : isGameTab
+                              ? "Search for any video game above and add it to your board."
+                              : "Search for any anime above — or switch to Games to mix both on one board!"}
                     </div>
                 ) : (
                     <>
                         <div className="results-section-header">
-                            <TypeTag type={resultsType} />
+                            <TypeTag type={activeTab} />
                             <span>
-                                {resultsType === "game" ? "Video Game Results" : "Anime Results"}
+                                {isGameTab ? "Video Game Results" : "Anime Results"} (
+                                {current.results.length})
                             </span>
                         </div>
                         <div id="search-results">
-                            {results.map((item) => {
+                            {current.results.map((item) => {
                                 const key = entryKey(item);
                                 return (
                                     <ResultCard
@@ -441,15 +465,15 @@ function CreateGame() {
                                 );
                             })}
                         </div>
-                        {hasNextPage && (
+                        {current.hasNextPage && (
                             <div className="load-more-wrap">
                                 <button
                                     type="button"
                                     className="load-more-btn"
                                     onClick={handleLoadMore}
-                                    disabled={loadingMore}
+                                    disabled={current.loadingMore}
                                 >
-                                    {loadingMore ? "Loading more..." : "Load More Results"}
+                                    {current.loadingMore ? "Loading more..." : "Load More Results"}
                                 </button>
                             </div>
                         )}
