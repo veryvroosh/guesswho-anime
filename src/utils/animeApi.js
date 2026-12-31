@@ -389,7 +389,8 @@ export async function fetchBoardCharacters(animeIds, { boardSize = 24, seed = 13
                     role: edge.role || "SUPPORTING",
                 };
             })
-            .filter(Boolean);
+            .filter(Boolean)
+            .sort((a, b) => (b.favorites - a.favorites) || (a.id - b.id));
 
         // Deduplicate against already-picked characters (e.g. if two seasons of the same anime are picked)
         const available = rawChars.filter((c) => !seenIds.has(c.id));

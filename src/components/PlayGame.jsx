@@ -1,5 +1,5 @@
 import { Link, useSearchParams } from "react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import "../styles/PlayPage.css";
 import { BOARD_SIZES, decodeBoardCode } from "../utils/boardCode.js";
 import { fetchBoardCharacters, shuffleArray } from "../utils/animeApi.js";
@@ -44,10 +44,16 @@ function CharCard({ char, eliminated, isChosen, isPicking, onClick }) {
                 ) : (
                     <div className="char-img-fallback">?</div>
                 )}
-                {isChosen && <span className="chosen-badge">YOUR PICK</span>}
-                {eliminated && <div className="eliminated-overlay">✕</div>}
+                {isChosen && <span className="chosen-badge">★ YOUR PICK</span>}
+                <div className="char-nameplate">
+                    <span className="char-name">{char.name}</span>
+                </div>
+                {eliminated && (
+                    <div className="eliminated-overlay">
+                        <span className="eliminated-x">✕</span>
+                    </div>
+                )}
             </div>
-            <p className="char-name">{char.name}</p>
         </button>
     );
 }
@@ -84,23 +90,22 @@ function pickRandomChar(list, excludeId = null) {
     return pool[Math.floor(Math.random() * pool.length)];
 }
 
-function parseInitialBoard(rawCode) {
-    if (!rawCode.trim()) return { board: null, error: "" };
-    try {
-        return { board: decodeBoardCode(rawCode), error: "" };
-    } catch (err) {
-        return { board: null, error: err.message || "Invalid board code." };
-    }
-}
-
 function PlayGame() {
     const [searchParams, setSearchParams] = useSearchParams();
-    const initialCode = searchParams.get("code") || "";
-    const initialParsed = parseInitialBoard(initialCode);
+    const urlCode = (searchParams.get("code") || "").trim();
 
-    const [codeInput, setCodeInput] = useState(initialCode);
-    const [activeCode, setActiveCode] = useState(initialCode.trim());
-    const [boardSpec, setBoardSpec] = useState(initialParsed.board);
+    const parsedUrl = useMemo(() => {
+        if (!urlCode) return { board: null, error: "" };
+        try {
+            return { board: decodeBoardCode(urlCode), error: "" };
+        } catch (err) {
+            return { board: null, error: err.message || "Invalid board code." };
+        }
+    }, [urlCode]);
+
+    const boardSpec = parsedUrl.board;
+    const [codeInput, setCodeInput] = useState(urlCode);
+    const [inputError, setInputError] = useState("");
 
     const [chars, setChars] = useState([]);
     const [eliminatedIds, setEliminatedIds] = useState(() => new Set());
@@ -110,44 +115,50 @@ function PlayGame() {
     const [pickMode, setPickMode] = useState("prompt");
 
     const [loading, setLoading] = useState(false);
-    const [error, setError] = useState(initialParsed.error);
+    const [fetchError, setFetchError] = useState("");
     const [copied, setCopied] = useState(false);
     const [reloadTick, setReloadTick] = useState(0);
 
     const ongoing = boardSpec !== null;
     const sizeConfig = boardSpec?.sizeConfig || BOARD_SIZES.medium;
+    const activeError = ongoing ? fetchError : inputError || parsedUrl.error;
+
+    // Keep input field synced when navigating back/forward via browser history
+    useEffect(() => {
+        setCodeInput(urlCode);
+        setInputError("");
+    }, [urlCode]);
 
     const handleStart = (e) => {
         e?.preventDefault();
-        setError("");
+        setInputError("");
 
         try {
             const trimmed = codeInput.trim();
-            const parsed = decodeBoardCode(trimmed);
-            setActiveCode(trimmed);
-            setBoardSpec(parsed);
+            decodeBoardCode(trimmed);
             setSearchParams({ code: trimmed });
         } catch (err) {
-            setError(err.message || "Invalid board code.");
+            setInputError(err.message || "Invalid board code.");
         }
     };
 
-    const handleChangeCode = () => {
-        setBoardSpec(null);
-        setChars([]);
-        setEliminatedIds(new Set());
-        setSecretChar(null);
-        setPickMode("prompt");
-        setError("");
+    const handleEnterAnotherCode = () => {
         setSearchParams({});
     };
 
     useEffect(() => {
-        if (!boardSpec) return;
+        if (!boardSpec) {
+            setChars([]);
+            setEliminatedIds(new Set());
+            setSecretChar(null);
+            setFetchError("");
+            setLoading(false);
+            return;
+        }
 
         const controller = new AbortController();
         setLoading(true);
-        setError("");
+        setFetchError("");
         setChars([]);
         setEliminatedIds(new Set());
         setSecretChar(null);
@@ -162,14 +173,14 @@ function PlayGame() {
             .then((boardChars) => {
                 if (controller.signal.aborted) return;
                 if (boardChars.length === 0) {
-                    setError("No characters found for that board code.");
+                    setFetchError("No characters found for that board code.");
                     return;
                 }
                 setChars(boardChars);
             })
             .catch((err) => {
                 if (err.name === "AbortError") return;
-                setError(err.message || "Failed to load characters.");
+                setFetchError(err.message || "Failed to load characters.");
             })
             .finally(() => {
                 if (!controller.signal.aborted) {
@@ -217,9 +228,9 @@ function PlayGame() {
     };
 
     const handleCopyCode = async () => {
-        if (!activeCode) return;
+        if (!urlCode) return;
         try {
-            await navigator.clipboard.writeText(activeCode);
+            await navigator.clipboard.writeText(urlCode);
             setCopied(true);
             setTimeout(() => setCopied(false), 2000);
         } catch {
@@ -235,19 +246,13 @@ function PlayGame() {
                 <Link to="/" className="brand-link">
                     Guess Who? <span>Anime</span>
                 </Link>
-                {ongoing && !loading && !error && chars.length > 0 && (
-                    <div className="header-board-meta">
-                        <span>
-                            {sizeConfig.label} ({sizeConfig.cols}×{sizeConfig.rows})
-                        </span>
-                        <span className="dot">•</span>
-                        <span>
-                            Remaining: <strong>{remainingCount}</strong> / {chars.length}
-                        </span>
+                {ongoing && !loading && !activeError && chars.length > 0 && (
+                    <div className="remaining-pill">
+                        Remaining: <strong>{remainingCount}</strong> / {chars.length}
                     </div>
                 )}
                 <Link to="/create" className="nav-btn">
-                    Create New Board
+                    Create New Game
                 </Link>
             </header>
 
@@ -259,7 +264,7 @@ function PlayGame() {
                         <div className="code-input-row">
                             <input
                                 type="text"
-                                placeholder="e.g. GW-4K9M-X7P2-R8Q3"
+                                placeholder="e.g. GW-QZ7B-8GD2-C920"
                                 value={codeInput}
                                 onChange={(e) => setCodeInput(e.target.value)}
                                 aria-label="Board code"
@@ -268,19 +273,19 @@ function PlayGame() {
                                 Start Game
                             </button>
                         </div>
-                        {error && <div className="status-banner error">{error}</div>}
+                        {activeError && <div className="status-banner error">{activeError}</div>}
                     </form>
                 )}
 
                 {ongoing && loading && (
                     <div className="loading-box">
-                        <p>Loading {sizeConfig.label.toLowerCase()} board ({sizeConfig.count} characters)...</p>
+                        <p>Loading board ({sizeConfig.count} characters)...</p>
                     </div>
                 )}
 
-                {ongoing && !loading && error && (
+                {ongoing && !loading && activeError && (
                     <div className="loading-box">
-                        <div className="status-banner error">{error}</div>
+                        <div className="status-banner error">{activeError}</div>
                         <div className="error-actions">
                             <button
                                 type="button"
@@ -289,14 +294,14 @@ function PlayGame() {
                             >
                                 Try Again
                             </button>
-                            <button type="button" onClick={handleChangeCode}>
-                                Change Code
+                            <button type="button" onClick={handleEnterAnotherCode}>
+                                Enter Another Code
                             </button>
                         </div>
                     </div>
                 )}
 
-                {ongoing && !loading && !error && chars.length > 0 && (
+                {ongoing && !loading && !activeError && chars.length > 0 && (
                     <div id="board-wrapper">
                         <div id="game-toolbar">
                             {pickMode === "manual" ? (
@@ -343,9 +348,9 @@ function PlayGame() {
                                     type="button"
                                     className="code-pill-btn"
                                     onClick={handleCopyCode}
-                                    title={`Click to copy: ${activeCode}`}
+                                    title={`Click to copy board code: ${urlCode}`}
                                 >
-                                    {copied ? "Copied!" : activeCode}
+                                    {copied ? "Copied!" : `Copy: ${urlCode}`}
                                 </button>
                                 <button type="button" onClick={handleShuffle}>
                                     Shuffle
@@ -353,33 +358,32 @@ function PlayGame() {
                                 <button type="button" onClick={handleResetBoard}>
                                     Reset Flips
                                 </button>
-                                <button type="button" onClick={handleChangeCode}>
-                                    Change Code
-                                </button>
                             </div>
                         </div>
 
-                        <div
-                            id="game-instance"
-                            style={{
-                                "--cols": sizeConfig.cols,
-                                "--rows": sizeConfig.rows,
-                            }}
-                        >
-                            {chars.map((char) => (
-                                <CharCard
-                                    key={char.id}
-                                    char={char}
-                                    eliminated={eliminatedIds.has(char.id)}
-                                    isChosen={
-                                        !hideSecret &&
-                                        secretChar !== null &&
-                                        secretChar.id === char.id
-                                    }
-                                    isPicking={pickMode === "manual"}
-                                    onClick={() => handleCardClick(char)}
-                                />
-                            ))}
+                        <div className="board-stage">
+                            <div
+                                id="game-instance"
+                                style={{
+                                    "--cols": sizeConfig.cols,
+                                    "--rows": sizeConfig.rows,
+                                }}
+                            >
+                                {chars.map((char) => (
+                                    <CharCard
+                                        key={char.id}
+                                        char={char}
+                                        eliminated={eliminatedIds.has(char.id)}
+                                        isChosen={
+                                            !hideSecret &&
+                                            secretChar !== null &&
+                                            secretChar.id === char.id
+                                        }
+                                        isPicking={pickMode === "manual"}
+                                        onClick={() => handleCardClick(char)}
+                                    />
+                                ))}
+                            </div>
                         </div>
 
                         {pickMode === "prompt" && (
