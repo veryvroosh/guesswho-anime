@@ -1,10 +1,33 @@
 #playpage {
+  position: relative;
+  isolation: isolate;
   display: flex;
   flex-direction: column;
   height: 100vh;
   overflow: hidden;
-  background:
-    radial-gradient(ellipse at center, #f5eee0 0%, var(--bg) 72%, #e3d6bf 100%);
+  background: transparent;
+}
+
+#playpage::before {
+  content: "";
+  position: fixed;
+  inset: -24px;
+  background-image: url("../imgs/tel aviv-Photoroom.png");
+  background-size: cover;
+  background-position: center;
+  transform: scale(1.12);
+  filter: blur(8px);
+  z-index: -2;
+  pointer-events: none;
+}
+
+#playpage::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  background: rgba(239, 230, 213, 0.56);
+  z-index: -1;
+  pointer-events: none;
 }
 
 #play-header {
@@ -174,7 +197,7 @@
   object-fit: cover;
   object-position: 50% 15%;
   border-radius: 5px;
-  border: 1.5px solid var(--brown);
+  border: 2px solid #2d4a3e;
   transition: filter 0.15s ease;
 }
 
@@ -198,7 +221,7 @@
   font-size: 0.68rem;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  color: var(--brown-muted);
+  color: #2d4a3e;
   font-weight: 700;
 }
 
@@ -294,7 +317,7 @@
   box-shadow: var(--shadow-card);
   cursor: pointer;
   overflow: hidden;
-  transition: transform 0.16s ease, border-color 0.14s ease, opacity 0.14s ease, background-color 0.14s ease;
+  transition: transform 0.16s ease, opacity 0.14s ease, background-color 0.14s ease;
 }
 
 .char-card:hover {
@@ -312,15 +335,15 @@
 }
 
 .char-card.is-picking:hover {
-  border-color: var(--ink);
-  background-color: var(--white);
+  border-color: #2d4a3e;
+  background-color: #2d4a3e;
 }
 
-/* Chosen character card — crisp dark-brown/black double-accent frame + star */
+/* Chosen character card — deep pine green #2d4a3e frame + star */
 .char-card.is-chosen {
-  background-color: var(--ink);
-  border: 2.5px solid var(--brown-dark);
-  box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--brown), 0 8px 18px rgba(20, 18, 16, 0.28);
+  background-color: #2d4a3e;
+  border: 2.5px solid #2d4a3e;
+  box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px #2d4a3e, 0 8px 18px rgba(20, 18, 16, 0.28);
 }
 
 .char-img-wrap {
@@ -359,7 +382,7 @@
   width: clamp(22px, 2.8vh, 27px);
   height: clamp(22px, 2.8vh, 27px);
   border-radius: 6px;
-  background-color: var(--ink);
+  background-color: #2d4a3e;
   border: 1.5px solid var(--surface);
   color: var(--surface);
   font-size: clamp(0.82rem, 1.45vh, 1.05rem);

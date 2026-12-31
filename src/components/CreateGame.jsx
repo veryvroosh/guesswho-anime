@@ -58,16 +58,6 @@ function entryKey(item) {
     return `${item.type}:${item.id}`;
 }
 
-function TypeTag({ type }) {
-    const isGame = type === "game";
-    return (
-        <span className={`media-tag ${isGame ? "tag-game" : "tag-anime"}`}>
-            <span className="tag-dot" />
-            {isGame ? "Game" : "Anime"}
-        </span>
-    );
-}
-
 function ResultCard({ item, isSelected, isChecking, isUnavailable, disabled, onSelect }) {
     let label = "Add";
     if (isSelected) label = "Added";
@@ -85,7 +75,6 @@ function ResultCard({ item, isSelected, isChecking, isUnavailable, disabled, onS
                     <div className="img-fallback">No image</div>
                 )}
                 <div className="anime-info-col">
-                    <TypeTag type={item.type} />
                     <div className="anime-title">{item.title}</div>
                 </div>
             </div>
@@ -110,7 +99,6 @@ function SelectedCard({ item, onRemove }) {
                     <span className="selected-card-title" title={item.title}>
                         {item.title}
                     </span>
-                    <TypeTag type={item.type} />
                 </div>
             </div>
             <button
@@ -449,7 +437,6 @@ function CreateGame() {
                 ) : (
                     <>
                         <div className="results-section-header">
-                            <TypeTag type={activeTab} />
                             <span>
                                 {isGameTab ? "Video Game Results" : "Anime Results"} (
                                 {current.results.length})
