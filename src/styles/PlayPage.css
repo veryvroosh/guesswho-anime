@@ -11,12 +11,12 @@
 #playpage::before {
   content: "";
   position: fixed;
-  inset: -24px;
+  inset: -40px;
   background-image: url("../imgs/tel aviv-Photoroom.png");
   background-size: cover;
   background-position: center;
-  transform: scale(1.12);
-  filter: blur(8px);
+  transform: scale(1.42);
+  filter: blur(4px);
   z-index: -2;
   pointer-events: none;
 }
@@ -25,7 +25,7 @@
   content: "";
   position: fixed;
   inset: 0;
-  background: rgba(239, 230, 213, 0.56);
+  background: rgba(239, 230, 213, 0.48);
   z-index: -1;
   pointer-events: none;
 }
@@ -197,7 +197,7 @@
   object-fit: cover;
   object-position: 50% 15%;
   border-radius: 5px;
-  border: 2px solid #2d4a3e;
+  border: 2px solid #c85a32;
   transition: filter 0.15s ease;
 }
 
@@ -221,7 +221,7 @@
   font-size: 0.68rem;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  color: #2d4a3e;
+  color: #c85a32;
   font-weight: 700;
 }
 
@@ -310,10 +310,10 @@
   height: 100%;
   width: 100%;
   max-width: calc((100vh - 126px) / var(--rows, 4) * 0.72);
-  padding: 5px;
+  padding: 4px;
   border-radius: 10px;
   background-color: var(--surface);
-  border: 1.5px solid #bfa98e;
+  border: 2px solid var(--ink);
   box-shadow: var(--shadow-card);
   cursor: pointer;
   overflow: hidden;
@@ -321,7 +321,7 @@
 }
 
 .char-card:hover {
-  border-color: var(--brown);
+  border-color: var(--ink);
   transform: scale(1.035) rotate(-1.1deg);
   z-index: 2;
 }
@@ -335,15 +335,15 @@
 }
 
 .char-card.is-picking:hover {
-  border-color: #2d4a3e;
-  background-color: #2d4a3e;
+  border-color: #c85a32;
+  background-color: #c85a32;
 }
 
-/* Chosen character card — deep pine green #2d4a3e frame + star */
+/* Chosen character card — burnt terracotta #c85a32 frame + star */
 .char-card.is-chosen {
-  background-color: #2d4a3e;
-  border: 2.5px solid #2d4a3e;
-  box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px #2d4a3e, 0 8px 18px rgba(20, 18, 16, 0.28);
+  background-color: #c85a32;
+  border: 2.5px solid #c85a32;
+  box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px #c85a32, 0 8px 18px rgba(20, 18, 16, 0.28);
 }
 
 .char-img-wrap {
@@ -382,7 +382,7 @@
   width: clamp(22px, 2.8vh, 27px);
   height: clamp(22px, 2.8vh, 27px);
   border-radius: 6px;
-  background-color: #2d4a3e;
+  background-color: #c85a32;
   border: 1.5px solid var(--surface);
   color: var(--surface);
   font-size: clamp(0.82rem, 1.45vh, 1.05rem);
@@ -467,30 +467,32 @@
   text-shadow: 0 2px 10px rgba(20, 18, 16, 0.85);
 }
 
-/* Pick your character modal */
+/* Full-screen warm frosted pick modal */
 .pick-modal-backdrop {
-  position: absolute;
+  position: fixed;
   inset: 0;
-  background: rgba(20, 18, 16, 0.46);
-  border-radius: 10px;
+  background: rgba(239, 230, 213, 0.48);
+  backdrop-filter: blur(7px);
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 20;
+  z-index: 40;
+  padding: 1rem;
 }
 
 .pick-modal {
   width: 100%;
-  max-width: 360px;
-  padding: 1.5rem;
+  max-width: 370px;
+  padding: 1.6rem;
   background: var(--surface);
-  border: 1.5px solid var(--brown);
+  border: 2px solid var(--ink);
+  border-top: 6px solid #c85a32;
   border-radius: 12px;
-  box-shadow: 0 16px 40px rgba(20, 18, 16, 0.22);
+  box-shadow: 0 20px 50px rgba(20, 18, 16, 0.25);
   text-align: center;
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: 1.1rem;
 }
 
 .pick-modal h2 {
