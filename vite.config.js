@@ -133,12 +133,23 @@ async function findCharacterCategories(baseUrl, gameName) {
         const t = raw.toLowerCase();
         const catSequels = extractSequelTokens(t);
 
+        // Must actually be a character / NPC / boss category (never chapters, levels, items, etc.)
+        if (kind === "char" && !t.includes("character")) {
+            return { title, score: -999, kind, isGameSpecific: false };
+        }
+        if (kind === "npc" && !/\bnpcs?\b/.test(t)) {
+            return { title, score: -999, kind, isGameSpecific: false };
+        }
+        if (kind === "boss" && !/\bboss(es)?\b/.test(t)) {
+            return { title, score: -999, kind, isGameSpecific: false };
+        }
+
         let score = 0;
         let isGameSpecific = false;
 
-        if (kind === "char" && t.includes("character")) score += 25;
-        if (kind === "npc" && /\bnpcs?\b/.test(t)) score += 22;
-        if (kind === "boss" && /\bboss(es)?\b/.test(t)) score += 20;
+        if (kind === "char") score += 25;
+        if (kind === "npc") score += 22;
+        if (kind === "boss") score += 20;
 
         if (
             /minor|cut|mentioned|unseen|deceased|voice|actor|template|stub|image|quest|quote|gallery|comic|novel|anime|ost|music|soundtrack|achievement|female|male|living|dead|enemy|enemies|class|classes|list|upcoming/.test(
