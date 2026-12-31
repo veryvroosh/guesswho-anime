@@ -10,78 +10,171 @@ function cleanCharacterTitle(title) {
         .trim();
 }
 
-function extractMediaWikiBase(websites) {
-    if (!Array.isArray(websites)) return null;
+function extractMediaWikiBases(websites) {
+    const bases = [];
+    if (!Array.isArray(websites)) return bases;
     for (const w of websites) {
         const url = w?.url || "";
         const fandomMatch = url.match(/^https?:\/\/([a-z0-9-]+\.fandom\.com)/i);
-        if (fandomMatch) return `https://${fandomMatch[1]}`;
-    }
-    for (const w of websites) {
-        const url = w?.url || "";
+        if (fandomMatch) bases.push(`https://${fandomMatch[1]}`);
         const wikiGgMatch = url.match(/^https?:\/\/([a-z0-9-]+\.wiki\.gg)/i);
-        if (wikiGgMatch) return `https://${wikiGgMatch[1]}`;
+        if (wikiGgMatch) bases.push(`https://${wikiGgMatch[1]}`);
     }
-    return null;
+    return bases;
+}
+
+function buildWikiSlugs(gameName) {
+    if (!gameName) return [];
+    const slugs = new Set();
+    const toSlug = (s) =>
+        s
+            .toLowerCase()
+            .replace(/['’]/g, "")
+            .replace(/[^a-z0-9]+/g, "");
+
+    const cleanFull = gameName.replace(/\s*\([^)]*\)\s*/g, "").trim();
+    const beforeColon = cleanFull.split(":")[0].trim();
+    const noNumber = beforeColon.replace(/\s+(i{1,3}|iv|v|vi|[0-9]+)$/i, "").trim();
+
+    for (const candidate of [cleanFull, beforeColon, noNumber]) {
+        const slug = toSlug(candidate);
+        if (slug.length >= 3 && slug.length <= 28) slugs.add(slug);
+    }
+    return [...slugs];
+}
+
+function collectCandidateWikiBases(game, parent) {
+    const seen = new Set();
+    const out = [];
+    const add = (url) => {
+        if (!url || seen.has(url)) return;
+        seen.add(url);
+        out.push(url);
+    };
+
+    for (const u of extractMediaWikiBases(game?.websites)) add(u);
+    for (const u of extractMediaWikiBases(parent?.websites)) add(u);
+
+    const names = [game?.name, parent?.name].filter(Boolean);
+    for (const name of names) {
+        for (const slug of buildWikiSlugs(name)) {
+            add(`https://${slug}.wiki.gg`);
+            add(`https://${slug}.fandom.com`);
+        }
+    }
+
+    return out.slice(0, 6);
 }
 
 async function fetchMediaWikiJson(url) {
     const res = await fetch(url, {
         headers: { "User-Agent": WIKI_UA, Accept: "application/json" },
-        signal: AbortSignal.timeout(8000),
+        signal: AbortSignal.timeout(5500),
     });
     if (!res.ok) return null;
+    const ct = res.headers.get("content-type") || "";
+    if (!ct.includes("json")) return null;
     return res.json();
+}
+
+async function findCharacterCategories(baseUrl, gameName) {
+    const lowerName = (gameName || "").toLowerCase();
+    const baseName = lowerName.split(":")[0].trim();
+    const subName = lowerName.includes(":") ? lowerName.split(":")[1].trim() : "";
+
+    const scoreCat = (title, kind) => {
+        const t = title.toLowerCase();
+        let score = 0;
+        if (kind === "char" && t.includes("character")) score += 30;
+        if (kind === "npc" && /\bnpcs?\b/.test(t)) score += 26;
+        if (kind === "boss" && /\bboss(es)?\b/.test(t)) score += 24;
+        if (t.endsWith("characters") || t.endsWith("npcs") || t.endsWith("bosses")) score += 12;
+        if (lowerName && t.includes(lowerName)) score += 22;
+        else if (subName && subName.length >= 4 && t.includes(subName)) score += 20;
+        else if (baseName && t.includes(baseName)) score += 12;
+        if (/minor|cut|mentioned|unseen|deceased|voice|actor|template|stub|image|quest|quote|gallery|dlc|comic|novel|anime|ost|music|soundtrack|achievement/.test(t)) {
+            score -= 40;
+        }
+        return score;
+    };
+
+    const searchQueries = [
+        { q: `${gameName} Characters`, kind: "char" },
+        { q: "Characters", kind: "char" },
+    ];
+
+    const scored = [];
+    for (const { q, kind } of searchQueries) {
+        const catJson = await fetchMediaWikiJson(
+            `${baseUrl}/api.php?action=query&list=search&srnamespace=14&srsearch=${encodeURIComponent(q)}&srlimit=10&format=json`
+        );
+        for (const s of catJson?.query?.search || []) {
+            const sc = scoreCat(s.title, kind);
+            if (sc >= 20) scored.push({ title: s.title, score: sc, kind });
+        }
+        if (scored.some((x) => x.score >= 45)) break;
+    }
+
+    // If no strong Characters category exists (e.g. Hollow Knight splits into NPCs + Bosses),
+    // check NPC and Boss categories via fast prefix lookup
+    if (scored.length === 0) {
+        const [npcRes, bossRes] = await Promise.all([
+            fetchMediaWikiJson(
+                `${baseUrl}/api.php?action=query&list=allcategories&acprefix=NPC&aclimit=12&format=json`
+            ),
+            fetchMediaWikiJson(
+                `${baseUrl}/api.php?action=query&list=allcategories&acprefix=Boss&aclimit=12&format=json`
+            ),
+        ]);
+
+        const pickBest = (list, kind) => {
+            const items = (list || [])
+                .map((c) => `Category:${c["*"]}`)
+                .map((title) => ({ title, score: scoreCat(title, kind), kind }))
+                .filter((x) => x.score >= 18)
+                .sort((a, b) => b.score - a.score);
+            return items[0] || null;
+        };
+
+        const bestNpc = pickBest(npcRes?.query?.allcategories, "npc");
+        const bestBoss = pickBest(bossRes?.query?.allcategories, "boss");
+        if (bestNpc) scored.push(bestNpc);
+        if (bestBoss) scored.push(bestBoss);
+    }
+
+    scored.sort((a, b) => b.score - a.score);
+    const uniqueCats = [...new Set(scored.map((s) => s.title))];
+    return uniqueCats.length > 0 ? uniqueCats.slice(0, 2) : ["Category:Characters"];
 }
 
 async function fetchWikiCharactersForGame(baseUrl, gameName) {
     try {
-        // 1. Find best Characters category on the wiki
-        const searchTerms = [`${gameName} Characters`, "Characters"];
-        let bestCat = null;
-        let bestScore = -999;
+        const categories = await findCharacterCategories(baseUrl, gameName);
 
-        for (const term of searchTerms) {
-            const catJson = await fetchMediaWikiJson(
-                `${baseUrl}/api.php?action=query&list=search&srnamespace=14&srsearch=${encodeURIComponent(term)}&srlimit=12&format=json`
-            );
-            const candidates = (catJson?.query?.search || []).map((s) => s.title);
-            for (const title of candidates) {
-                const lower = title.toLowerCase();
-                let score = 0;
-                if (lower.includes("character")) score += 25;
-                if (lower.endsWith("characters")) score += 15;
-                if (lower.includes(gameName.toLowerCase())) score += 20;
-                if (/minor|cut|mentioned|unseen|deceased|voice|actor|template|stub|image|quest|quote|gallery|dlc|comic|novel|anime/.test(lower)) {
-                    score -= 35;
+        // Scan category members with byte lengths across up to 2 categories
+        const pageMap = new Map();
+        for (const cat of categories) {
+            let gcmcontinue = "";
+            for (let round = 0; round < 2; round++) {
+                const url = `${baseUrl}/api.php?action=query&generator=categorymembers&gcmtitle=${encodeURIComponent(cat)}&gcmlimit=500&gcmnamespace=0&prop=info&format=json${gcmcontinue ? `&gcmcontinue=${encodeURIComponent(gcmcontinue)}` : ""}`;
+                const json = await fetchMediaWikiJson(url);
+                if (json?.query?.pages) {
+                    for (const p of Object.values(json.query.pages)) {
+                        if (p.pageid && !pageMap.has(p.pageid)) {
+                            pageMap.set(p.pageid, p);
+                        }
+                    }
                 }
-                if (score > bestScore) {
-                    bestScore = score;
-                    bestCat = title;
-                }
+                gcmcontinue = json?.continue?.gcmcontinue || "";
+                if (!gcmcontinue) break;
             }
-            if (bestScore >= 40) break;
         }
 
-        if (!bestCat) bestCat = "Category:Characters";
-
-        // 2. Scan up to 1000 category members with byte lengths (2 fast requests max)
-        const allPages = [];
-        let gcmcontinue = "";
-        for (let round = 0; round < 2; round++) {
-            const url = `${baseUrl}/api.php?action=query&generator=categorymembers&gcmtitle=${encodeURIComponent(bestCat)}&gcmlimit=500&gcmnamespace=0&prop=info&format=json${gcmcontinue ? `&gcmcontinue=${encodeURIComponent(gcmcontinue)}` : ""}`;
-            const json = await fetchMediaWikiJson(url);
-            if (json?.query?.pages) {
-                allPages.push(...Object.values(json.query.pages));
-            }
-            gcmcontinue = json?.continue?.gcmcontinue || "";
-            if (!gcmcontinue) break;
-        }
-
+        const allPages = [...pageMap.values()];
         if (allPages.length === 0) return [];
 
         const top45 = allPages
-            .filter((p) => p.title && !/^(list of|category:|characters|npc)/i.test(p.title))
+            .filter((p) => p.title && !/^(list of|category:|characters|npcs?|bosses)/i.test(p.title))
             .sort((a, b) => (b.length || 0) - (a.length || 0))
             .slice(0, 45);
 
@@ -303,14 +396,17 @@ function igdbProxyPlugin(env) {
                         const wikiPromises = rawIds.map(async (gid) => {
                             const game = metaById.get(gid);
                             const parent = game?.parent_game ? metaById.get(game.parent_game) : null;
-                            const wikiBase =
-                                extractMediaWikiBase(game?.websites) ||
-                                extractMediaWikiBase(parent?.websites);
-                            if (!wikiBase) return [gid, []];
+                            const candidateBases = collectCandidateWikiBases(game, parent);
+                            if (candidateBases.length === 0) return [gid, []];
 
                             const wikiGameName = parent?.name || game?.name || "";
-                            const chars = await fetchWikiCharactersForGame(wikiBase, wikiGameName);
-                            return [gid, chars];
+                            for (const baseUrl of candidateBases) {
+                                const chars = await fetchWikiCharactersForGame(baseUrl, wikiGameName);
+                                if (chars.length >= 6) {
+                                    return [gid, chars];
+                                }
+                            }
+                            return [gid, []];
                         });
 
                         const [igdbChars, wikiEntries] = await Promise.all([
