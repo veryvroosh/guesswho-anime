@@ -9,9 +9,9 @@
 
 #create-header {
   grid-column: 1 / -1;
-  background-color: var(--yellow);
-  border-bottom: 2px solid var(--border);
-  padding: 0.7rem 1.5rem;
+  background-color: var(--surface);
+  border-bottom: 1.5px solid var(--border);
+  padding: 0.72rem 1.5rem;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -29,44 +29,41 @@
 .mode-switcher {
   display: inline-flex;
   align-items: center;
-  background-color: var(--surface);
-  border: 2px solid var(--border);
-  border-radius: 6px;
-  overflow: hidden;
+  padding: 3px;
+  background-color: var(--bg-deep);
+  border: 1.5px solid var(--border);
+  border-radius: 9px;
   flex-shrink: 0;
 }
 
 .mode-tab {
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
-  padding: 0.45rem 0.85rem;
-  font-size: 0.86rem;
-  font-weight: 700;
-  color: var(--muted);
+  gap: 0.38rem;
+  padding: 0.4rem 0.82rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--brown-muted);
   background: transparent;
-  border: none;
-  border-radius: 0;
-  box-shadow: none;
+  border: 1px solid transparent;
+  border-radius: 6px;
 }
 
 .mode-tab:hover:not(:disabled) {
-  background-color: var(--surface-alt);
   color: var(--ink);
-}
-
-.mode-tab:active:not(:disabled) {
+  background: rgba(255, 255, 255, 0.45);
+  border-color: transparent;
   transform: none;
 }
 
 .mode-tab-anime.active {
-  background-color: var(--red);
-  color: #ffffff;
+  background-color: var(--ink);
+  color: var(--white);
 }
 
 .mode-tab-game.active {
-  background-color: var(--ink);
-  color: var(--yellow);
+  background-color: var(--brown);
+  color: var(--white);
 }
 
 .search-form {
@@ -75,9 +72,14 @@
   align-items: center;
   gap: 0.4rem;
   padding: 0.2rem;
-  background-color: var(--surface);
-  border: 2px solid var(--border);
-  border-radius: 6px;
+  background-color: var(--white);
+  border: 1.5px solid var(--border);
+  border-radius: 9px;
+  transition: border-color 0.14s ease;
+}
+
+.search-form:focus-within {
+  border-color: var(--brown);
 }
 
 .search-form input {
@@ -85,7 +87,7 @@
   min-width: 0;
   border: none;
   background: transparent;
-  padding: 0.36rem 0.5rem;
+  padding: 0.38rem 0.55rem;
 }
 
 .search-form input:focus {
@@ -93,53 +95,46 @@
 }
 
 .search-form button {
-  padding: 0.38rem 0.85rem;
+  padding: 0.4rem 0.88rem;
   font-size: 0.84rem;
-  box-shadow: none;
-  border-width: 1.5px;
+  border-radius: 6px;
 }
 
-.search-submit-anime {
-  background-color: var(--red);
-  color: #ffffff;
-}
-
-.search-submit-anime:hover:not(:disabled) {
-  background-color: var(--red-dark);
-  color: #ffffff;
-}
-
+.search-submit-anime,
 .search-submit-game {
   background-color: var(--ink);
-  color: var(--yellow);
+  border-color: var(--ink);
+  color: var(--white);
 }
 
+.search-submit-anime:hover:not(:disabled),
 .search-submit-game:hover:not(:disabled) {
-  background-color: #2e2e34;
-  color: var(--yellow);
+  background-color: var(--brown-dark);
+  border-color: var(--brown-dark);
+  color: var(--white);
 }
 
 .search-kind-dot {
-  width: 7px;
-  height: 7px;
+  width: 6px;
+  height: 6px;
   border-radius: 999px;
   flex-shrink: 0;
 }
 
 .dot-anime {
-  background-color: var(--red);
+  background-color: var(--ink);
 }
 
 .mode-tab-anime.active .dot-anime {
-  background-color: var(--yellow);
+  background-color: var(--bg);
 }
 
 .dot-game {
-  background-color: #d97706;
+  background-color: var(--brown);
 }
 
 .mode-tab-game.active .dot-game {
-  background-color: var(--yellow);
+  background-color: var(--bg);
 }
 
 #search-results-section {
@@ -154,10 +149,9 @@
   align-items: center;
   gap: 0.55rem;
   margin-bottom: 0.9rem;
-  font-family: var(--font-display);
-  font-size: 0.92rem;
-  font-weight: 700;
-  color: var(--muted);
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--brown-muted);
 }
 
 #search-results {
@@ -171,31 +165,32 @@
   flex-direction: column;
   justify-content: space-between;
   gap: 0.7rem;
-  padding: 0.75rem;
+  padding: 0.78rem;
   background-color: var(--surface);
-  border: 2px solid var(--border-soft);
-  border-radius: 8px;
-  transition: border-color 0.1s ease;
+  border: 1.5px solid var(--border);
+  border-radius: 10px;
+  transition: transform 0.14s ease, border-color 0.14s ease;
 }
 
 .anime-card:hover {
-  border-color: var(--border);
+  border-color: var(--brown);
+  transform: scale(1.015) rotate(-0.4deg);
 }
 
 .anime-card.is-selected {
-  border-color: var(--border);
-  background-color: var(--yellow-soft);
+  border-color: var(--brown);
+  background-color: var(--white);
 }
 
 .anime-card.is-unavailable {
-  opacity: 0.55;
-  border-color: #fca5a5;
+  opacity: 0.52;
+  border-color: #c8a299;
 }
 
 .unavailable-btn {
-  background-color: var(--red-soft);
-  border-color: #dc2626;
-  color: #991b1b;
+  background-color: #f6e4e0;
+  border-color: #c8a299;
+  color: #6b2419;
 }
 
 .anime-name-img {
@@ -209,23 +204,23 @@
   width: 76px;
   object-fit: cover;
   object-position: top center;
-  border-radius: 4px;
-  border: 1.5px solid var(--border);
+  border-radius: 6px;
+  border: 1px solid var(--border);
   flex-shrink: 0;
-  background-color: var(--surface-alt);
+  background-color: var(--bg-deep);
 }
 
 .img-fallback {
   height: 108px;
   width: 76px;
-  border-radius: 4px;
-  border: 1.5px solid var(--border-soft);
-  background: var(--surface-alt);
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg-deep);
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 0.75rem;
-  color: var(--muted);
+  color: var(--brown-muted);
   flex-shrink: 0;
 }
 
@@ -239,7 +234,7 @@
 
 .anime-title {
   font-size: 0.94rem;
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1.28;
   word-break: break-word;
   color: var(--ink);
@@ -247,18 +242,17 @@
 
 .anime-card button {
   width: 100%;
-  box-shadow: none;
   padding: 0.42rem 0.75rem;
   font-size: 0.84rem;
 }
 
-/* TickTick-style colored tags */
+/* Subtle TickTick-style beige/brown tags */
 .media-tag {
   display: inline-flex;
   align-items: center;
-  gap: 0.3rem;
-  padding: 0.1rem 0.45rem;
-  border-radius: 4px;
+  gap: 0.28rem;
+  padding: 0.1rem 0.46rem;
+  border-radius: 5px;
   font-size: 0.68rem;
   font-weight: 700;
   letter-spacing: 0.03em;
@@ -273,28 +267,28 @@
 }
 
 .tag-anime {
-  background-color: var(--red-soft);
-  color: #b91c1c;
+  background-color: var(--bg-deep);
+  color: var(--ink);
 }
 
 .tag-anime .tag-dot {
-  background-color: var(--red);
+  background-color: var(--ink);
 }
 
 .tag-game {
-  background-color: var(--bg-warm);
-  color: #92400e;
+  background-color: #e6d6c2;
+  color: var(--brown-dark);
 }
 
 .tag-game .tag-dot {
-  background-color: #d97706;
+  background-color: var(--brown);
 }
 
 #selected-animes {
   grid-row: 2;
   grid-column: 2;
   background-color: var(--surface);
-  border-left: 2px solid var(--border);
+  border-left: 1.5px solid var(--border);
   padding: 1rem 1.15rem;
   display: flex;
   flex-direction: column;
@@ -308,15 +302,14 @@
   flex-direction: column;
   gap: 0.45rem;
   padding-bottom: 0.75rem;
-  border-bottom: 1.5px solid var(--border-soft);
+  border-bottom: 1px solid var(--border);
 }
 
 .section-label {
-  font-family: var(--font-display);
-  font-size: 0.76rem;
+  font-size: 0.74rem;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: var(--muted);
+  color: var(--brown-muted);
   font-weight: 700;
 }
 
@@ -333,9 +326,8 @@
   gap: 0.1rem;
   padding: 0.48rem 0.35rem;
   background-color: var(--bg);
-  border: 2px solid var(--border-soft);
-  border-radius: 6px;
-  box-shadow: none;
+  border: 1.5px solid var(--border);
+  border-radius: 8px;
 }
 
 .size-option strong {
@@ -344,30 +336,25 @@
 
 .size-option span {
   font-size: 0.72rem;
-  color: var(--muted);
+  color: var(--brown-muted);
   font-weight: 500;
 }
 
-.size-option:hover:not(:disabled) {
-  border-color: var(--border);
-  background-color: var(--surface-alt);
-}
-
 .size-option.active {
-  border-color: var(--border);
-  background-color: var(--yellow);
-  box-shadow: var(--shadow-sm);
+  border-color: var(--ink);
+  background-color: var(--ink);
+  color: var(--white);
 }
 
 .size-option.active span {
-  color: var(--ink);
+  color: #d6c8b6;
 }
 
 .split-hint.warn {
   margin: 0;
   font-size: 0.8rem;
   font-weight: 600;
-  color: var(--red-dark);
+  color: #7f2f21;
 }
 
 .selected-header {
@@ -391,9 +378,7 @@
 .preset-btn {
   padding: 0.25rem 0.58rem;
   font-size: 0.76rem;
-  box-shadow: none;
-  background-color: var(--surface-alt);
-  border-width: 1.5px;
+  background-color: var(--bg);
 }
 
 #selected-div {
@@ -410,10 +395,10 @@
   justify-content: space-between;
   align-items: center;
   gap: 0.5rem;
-  padding: 0.42rem 0.58rem;
-  background-color: var(--bg);
-  border: 1.5px solid var(--border-soft);
-  border-radius: 6px;
+  padding: 0.44rem 0.58rem;
+  background-color: var(--white);
+  border: 1px solid var(--border);
+  border-radius: 8px;
   font-size: 0.88rem;
 }
 
@@ -430,7 +415,7 @@
   height: 36px;
   object-fit: cover;
   object-position: top center;
-  border-radius: 3px;
+  border-radius: 4px;
   border: 1px solid var(--border);
   flex-shrink: 0;
 }
@@ -449,7 +434,7 @@
   white-space: nowrap;
   flex: 1;
   min-width: 0;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .remove-btn {
@@ -457,16 +442,16 @@
   font-size: 1.05rem;
   line-height: 1;
   background: transparent;
-  border: 1.5px solid transparent;
-  box-shadow: none;
-  color: var(--muted);
+  border: 1px solid transparent;
+  color: var(--brown-muted);
   flex-shrink: 0;
 }
 
 .remove-btn:hover {
-  color: var(--red-dark);
-  background: var(--red-soft);
+  color: var(--ink);
+  background: var(--bg-deep);
   border-color: transparent;
+  transform: none;
 }
 
 #create-code-div {
@@ -474,7 +459,7 @@
   flex-direction: column;
   gap: 0.65rem;
   padding-top: 0.7rem;
-  border-top: 1.5px solid var(--border-soft);
+  border-top: 1px solid var(--border);
 }
 
 .code-output-box {
@@ -483,13 +468,13 @@
   gap: 0.55rem;
   padding: 0.75rem;
   background-color: var(--bg);
-  border: 2px solid var(--border);
+  border: 1.5px solid var(--border);
   border-radius: 8px;
 }
 
 .code-label {
   font-size: 0.78rem;
-  color: var(--muted);
+  color: var(--brown-muted);
   font-weight: 600;
 }
 
@@ -510,7 +495,7 @@
 
 .empty-state {
   text-align: center;
-  color: var(--muted);
+  color: var(--brown-muted);
   padding: 4rem 1rem;
   font-size: 1rem;
 }
@@ -525,11 +510,11 @@
   min-width: 190px;
 }
 
-/* Board Mode modal — clean, direct, tactile */
+/* Board Mode modal */
 .build-modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(24, 24, 27, 0.55);
+  background: rgba(20, 18, 16, 0.48);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -539,12 +524,12 @@
 
 .build-modal {
   width: 100%;
-  max-width: 440px;
+  max-width: 420px;
   padding: 1.5rem;
   background: var(--surface);
-  border: 3px solid var(--border);
-  border-radius: 10px;
-  box-shadow: 6px 6px 0 var(--border);
+  border: 1.5px solid var(--brown);
+  border-radius: 12px;
+  box-shadow: 0 16px 40px rgba(20, 18, 16, 0.22);
   text-align: center;
   display: flex;
   flex-direction: column;
@@ -553,13 +538,13 @@
 
 .build-modal h2 {
   margin: 0;
-  font-size: 1.45rem;
+  font-size: 1.35rem;
 }
 
 .build-mode-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 0.75rem;
+  gap: 0.7rem;
 }
 
 .build-mode-card {
@@ -567,43 +552,43 @@
   flex-direction: column;
   align-items: flex-start;
   text-align: left;
-  gap: 0.35rem;
+  gap: 0.3rem;
   padding: 1rem;
-  border-radius: 8px;
-  border: 2px solid var(--border);
-  box-shadow: 3px 3px 0 var(--border);
+  border-radius: 10px;
 }
 
 .build-mode-card strong {
-  font-size: 1.05rem;
+  font-size: 1.02rem;
 }
 
 .build-mode-card span {
-  font-family: var(--font-ui);
-  font-size: 0.84rem;
-  font-weight: 500;
+  font-size: 0.82rem;
+  font-weight: 400;
   line-height: 1.35;
 }
 
 .build-mode-random {
-  background-color: var(--yellow);
+  background-color: var(--white);
   color: var(--ink);
+  border-color: var(--brown);
 }
 
-.build-mode-random:hover:not(:disabled) {
-  background-color: #f5c400;
+.build-mode-random span {
+  color: var(--brown-muted);
 }
 
 .build-mode-custom {
-  background-color: var(--red);
-  color: #ffffff;
+  background-color: var(--ink);
+  color: var(--white);
+  border-color: var(--ink);
 }
 
 .build-mode-custom span {
-  color: rgba(255, 255, 255, 0.9);
+  color: #d6c8b6;
 }
 
 .build-mode-custom:hover:not(:disabled) {
-  background-color: var(--red-dark);
-  color: #ffffff;
+  background-color: var(--brown-dark);
+  border-color: var(--brown-dark);
+  color: var(--white);
 }

@@ -3,8 +3,6 @@ import { Link } from "react-router";
 function Home() {
     return (
         <div id="homepage">
-            <div className="home-band-top" aria-hidden="true" />
-
             <main className="home-stage">
                 <Link to="/create" className="home-side-btn home-btn-create">
                     Create Game
@@ -21,8 +19,6 @@ function Home() {
                     Play
                 </Link>
             </main>
-
-            <div className="home-band-bottom" aria-hidden="true" />
         </div>
     );
 }

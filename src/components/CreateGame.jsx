@@ -597,7 +597,7 @@ function CreateGame() {
                                 onClick={handleRandomBoard}
                             >
                                 <strong>Random</strong>
-                                <span>Auto-pick from your list</span>
+                                <span>Auto-pick characters</span>
                             </button>
                             <button
                                 type="button"
@@ -605,7 +605,7 @@ function CreateGame() {
                                 onClick={handleCustomBoard}
                             >
                                 <strong>Custom</strong>
-                                <span>Pick every character yourself</span>
+                                <span>Pick characters yourself</span>
                             </button>
                         </div>
                         <button
