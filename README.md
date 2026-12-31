@@ -1,25 +1,17 @@
-# Guess Who? — Anime Edition
+# Guess Who? — Anime & Games Edition
 
-An anime-themed **Guess Who** board game built with React, Vite, [AniList GraphQL API](https://anilist.gitbook.io/anilist-apiv2-docs/), and [Shikimori](https://shikimori.one/) official anime portraits. Pick any combination of anime and board size, generate a seeded shareable code, and play with a friend on the exact same character pool.
+A multiplayer **Guess Who** board generator built with React & Vite. Mix **anime** (AniList + Shikimori official anime portraits) and **video games** (IGDB + built-in official live rosters) into a single board, share one seeded code, and play with a friend on the exact same character pool.
 
 **Repository:** https://github.com/veryvroosh/guesswho-anime
 
 ## Features
 
-- **Board sizes**: Small (`4×4`, 16), Medium (`6×4`, 24), and Large (`8×4`, 32) — always fits on a single PC screen without scrolling.
-- **Game-style seeded codes**: Encodes board size, a random seed, selected anime IDs, and a typo checksum into grouped codes like `GW-4K9M-X7P2-R8Q3`.
-- **Smart character sampling**: Uses an adaptive relative popularity pool + square-root weighted seeded sampling so boards stay recognizable without repeating the exact same top characters every game (works for both mega-popular and niche anime).
-- **Official anime portraits**: Pairs AniList popularity/role metadata with Shikimori/MAL official anime character portraits instead of manga panels.
-- **Interactive Guess Who play**:
-  - Choose your secret character manually from the board or randomly when a game starts.
-  - Highlights your chosen character card on the board (automatically hides the highlight when you toggle **Hide**).
-  - Click cards to eliminate/restore, shuffle layout, reset flips, and track remaining count.
-
-## How to Play
-
-1. Open **Create Game**, pick a board size (**Small / Medium / Large**), search anime, and add the ones you want.
-2. Click **Generate Code**, copy the `GW-...` code, and send it to your friend.
-3. Both players open the board with the same code, pick (or randomize) their secret character, and click cards to eliminate characters until someone guesses right.
+- **Mix Anime & Video Games**: Dual search bars on `/create` with TickTick-style `Anime` and `Game` tags in your selected list.
+- **Board sizes**: Small (`4×4`, 16), Medium (`6×4`, 24), and Large (`8×4`, 32) — auto-fitted to a single PC screen without scrolling.
+- **Seeded reproducible codes**: `GW-...` Crockford Base32 codes embed board size, a 16-bit seed, mixed Anime/Game IDs, and a typo checksum so both players get the exact same character pool.
+- **Smart character sampling**: Adaptive relative popularity pool + square-root weighted seeded sampling for anime, and seeded roster sampling for video games.
+- **Official character portraits**: Uses Shikimori/MAL official anime portraits for anime, official live APIs for **VALORANT**, **League of Legends**, and **Overwatch 2** (zero keys needed), plus **IGDB** for 250,000+ other video games.
+- **Interactive Guess Who play**: Start-of-game pick/random secret character prompt, highlighted `★ YOUR PICK` card (auto-hidden when toggled to **Hide**), click-to-eliminate cards, shuffle, and reset flips.
 
 ## Run Locally
 
@@ -34,9 +26,10 @@ npm run dev
 
 *(On Windows PowerShell, use `npm.cmd install` and `npm.cmd run dev` if script execution policy blocks `npm`.)*
 
-## Scripts
+### Optional: Enable All 250,000+ Video Games (IGDB)
 
-- `npm run dev` — Start the Vite dev server
-- `npm run build` — Build for production into `dist/`
-- `npm run preview` — Preview the production build
-- `npm run lint` — Run ESLint
+**VALORANT**, **League of Legends**, and **Overwatch 2** work immediately with zero setup. To search any video game via IGDB:
+
+1. Create a free app at https://dev.twitch.tv/console/apps (requires a free Twitch account with 2FA).
+2. Copy `.env.example` to `.env.local` and paste your `IGDB_CLIENT_ID` and `IGDB_CLIENT_SECRET`.
+3. Restart `npm.cmd run dev`.

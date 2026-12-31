@@ -2,7 +2,8 @@ import { Link, useSearchParams } from "react-router";
 import { useEffect, useMemo, useState } from "react";
 import "../styles/PlayPage.css";
 import { BOARD_SIZES, decodeBoardCode } from "../utils/boardCode.js";
-import { fetchBoardCharacters, shuffleArray } from "../utils/animeApi.js";
+import { shuffleArray } from "../utils/animeApi.js";
+import { fetchMixedBoardCharacters } from "../utils/boardEngine.js";
 
 function CharCard({ char, eliminated, isChosen, isPicking, onClick }) {
     const [imgSrc, setImgSrc] = useState(char.img || char.fallbackImg || "");
@@ -165,7 +166,7 @@ function PlayGame() {
         setHideSecret(false);
         setPickMode("prompt");
 
-        fetchBoardCharacters(boardSpec.animeIds, {
+        fetchMixedBoardCharacters(boardSpec.entries, {
             boardSize: boardSpec.sizeConfig.count,
             seed: boardSpec.seed,
             signal: controller.signal,
@@ -244,7 +245,7 @@ function PlayGame() {
         <div id="playpage">
             <header id="play-header">
                 <Link to="/" className="brand-link">
-                    Guess Who? <span>Anime</span>
+                    Guess Who? <span>Anime &amp; Games</span>
                 </Link>
                 {ongoing && !loading && !activeError && chars.length > 0 && (
                     <div className="remaining-pill">

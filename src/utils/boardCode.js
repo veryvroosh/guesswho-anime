@@ -1,6 +1,7 @@
 // Crockford Base32 (no confusing I, L, O, U) for clean game-like codes: GW-XXXX-XXXX-...
 const B32_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
-const CODE_VERSION = 1;
+const CODE_VERSION_V1 = 1; // Anime-only legacy GW codes
+const CODE_VERSION_V2 = 2; // Mixed Anime + Video Game GW codes
 
 export const BOARD_SIZES = {
     small: { key: "small", codeId: 0, label: "Small", cols: 4, rows: 4, count: 16 },
@@ -37,27 +38,27 @@ export function generateRandomSeed() {
 }
 
 function encodeVarint(num, out) {
-    let n = num >>> 0;
+    let n = Math.floor(Number(num));
     while (n >= 0x80) {
-        out.push((n & 0x7f) | 0x80);
-        n >>>= 7;
+        out.push((n % 0x80) | 0x80);
+        n = Math.floor(n / 0x80);
     }
-    out.push(n);
+    out.push(n & 0x7f);
 }
 
 function decodeVarint(bytes, startIdx) {
     let result = 0;
-    let shift = 0;
+    let multiplier = 1;
     let idx = startIdx;
 
     while (idx < bytes.length) {
         const byte = bytes[idx++];
-        result += (byte & 0x7f) * 2 ** shift;
+        result += (byte & 0x7f) * multiplier;
         if ((byte & 0x80) === 0) {
             return { value: result, nextIdx: idx };
         }
-        shift += 7;
-        if (shift > 35) {
+        multiplier *= 128;
+        if (multiplier > 2 ** 42) {
             throw new Error("Corrupted board code.");
         }
     }
@@ -121,24 +122,40 @@ function xorMaskWithSeed(bytes, seed) {
     return bytes.map((b) => (b ^ Math.floor(rng() * 256)) & 0xff);
 }
 
-export function encodeBoardCode(ids, { size = "medium", seed = generateRandomSeed() } = {}) {
-    const sizeCfg = getBoardSizeConfig(size);
-    const uniqueIds = [
-        ...new Set(
-            ids
-                .map((id) => parseInt(id, 10))
-                .filter((n) => Number.isFinite(n) && n > 0)
-        ),
-    ].slice(0, sizeCfg.count);
+function normalizeEntries(items, maxCount) {
+    const seen = new Set();
+    const out = [];
 
-    if (uniqueIds.length === 0) return "";
+    for (const raw of items || []) {
+        const entry =
+            typeof raw === "object" && raw !== null
+                ? { type: raw.type === "game" ? "game" : "anime", id: parseInt(raw.id, 10) }
+                : { type: "anime", id: parseInt(raw, 10) };
+
+        if (!Number.isFinite(entry.id) || entry.id <= 0) continue;
+        const key = `${entry.type}:${entry.id}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        out.push({ type: entry.type, id: String(entry.id), numericId: entry.id });
+        if (out.length >= maxCount) break;
+    }
+
+    return out;
+}
+
+export function encodeBoardCode(items, { size = "medium", seed = generateRandomSeed() } = {}) {
+    const sizeCfg = getBoardSizeConfig(size);
+    const entries = normalizeEntries(items, sizeCfg.count);
+    if (entries.length === 0) return "";
 
     const safeSeed = seed & 0xffff;
-    const header = ((CODE_VERSION & 0x0f) << 4) | (sizeCfg.codeId & 0x0f);
+    const header = ((CODE_VERSION_V2 & 0x0f) << 4) | (sizeCfg.codeId & 0x0f);
     const rawBody = [header];
 
-    for (const id of uniqueIds) {
-        encodeVarint(id, rawBody);
+    // Pack type into bit 0: even = anime (id * 2), odd = game (id * 2 + 1)
+    for (const entry of entries) {
+        const packed = entry.numericId * 2 + (entry.type === "game" ? 1 : 0);
+        encodeVarint(packed, rawBody);
     }
 
     const maskedBody = xorMaskWithSeed(rawBody, safeSeed);
@@ -147,7 +164,7 @@ export function encodeBoardCode(ids, { size = "medium", seed = generateRandomSee
     return formatCodeGroups(bytesToBase32(payload));
 }
 
-// Legacy base-62 decoder so any older shared codes (e.g. "cTW-k") still work
+// Legacy base-62 decoder so pre-GW codes (e.g. "cTW-k") still work
 const LEGACY_ALPHABET = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
 
 function decodeLegacyCode(trimmed) {
@@ -166,15 +183,20 @@ function decodeLegacyCode(trimmed) {
         if (!Number.isSafeInteger(num) || num <= 0) {
             throw new Error("Invalid board code.");
         }
-        return String(num);
+        return { type: "anime", id: String(num) };
     });
 
-    const unique = [...new Set(ids)];
+    const entries = normalizeEntries(ids, BOARD_SIZES.medium.count).map(({ type, id }) => ({
+        type,
+        id,
+    }));
+
     return {
         size: "medium",
         sizeConfig: BOARD_SIZES.medium,
         seed: 1337,
-        animeIds: unique.slice(0, BOARD_SIZES.medium.count),
+        entries,
+        animeIds: entries.map((e) => e.id),
     };
 }
 
@@ -217,35 +239,43 @@ export function decodeBoardCode(rawCode) {
     const version = (header >>> 4) & 0x0f;
     const sizeCodeId = header & 0x0f;
 
-    if (version !== CODE_VERSION || !SIZE_BY_CODE_ID[sizeCodeId]) {
+    if ((version !== CODE_VERSION_V1 && version !== CODE_VERSION_V2) || !SIZE_BY_CODE_ID[sizeCodeId]) {
         throw new Error("Unsupported board code version.");
     }
 
     const sizeConfig = SIZE_BY_CODE_ID[sizeCodeId];
-
-    const ids = [];
+    const decodedEntries = [];
     let idx = 1;
+
     while (idx < body.length) {
         const { value, nextIdx } = decodeVarint(body, idx);
         idx = nextIdx;
-        if (value <= 0) {
-            throw new Error("Corrupted anime ID in board code.");
+
+        if (version === CODE_VERSION_V1) {
+            if (value <= 0) throw new Error("Corrupted anime ID in board code.");
+            decodedEntries.push({ type: "anime", id: String(value) });
+        } else {
+            const type = value % 2 === 1 ? "game" : "anime";
+            const id = Math.floor(value / 2);
+            if (id <= 0) throw new Error("Corrupted entry in board code.");
+            decodedEntries.push({ type, id: String(id) });
         }
-        ids.push(String(value));
     }
 
-    const uniqueIds = [...new Set(ids)];
-    if (uniqueIds.length === 0) {
-        throw new Error("Board code has no anime selected.");
-    }
-    if (uniqueIds.length > sizeConfig.count) {
-        throw new Error(`Board code has too many animes for ${sizeConfig.label} size.`);
+    const entries = normalizeEntries(decodedEntries, sizeConfig.count).map(({ type, id }) => ({
+        type,
+        id,
+    }));
+
+    if (entries.length === 0) {
+        throw new Error("Board code has no anime or games selected.");
     }
 
     return {
         size: sizeConfig.key,
         sizeConfig,
         seed,
-        animeIds: uniqueIds,
+        entries,
+        animeIds: entries.filter((e) => e.type === "anime").map((e) => e.id),
     };
 }

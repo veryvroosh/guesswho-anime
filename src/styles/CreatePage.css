@@ -1,7 +1,7 @@
 #createpage {
   display: grid;
   grid-template-rows: auto 1fr;
-  grid-template-columns: 1fr 350px;
+  grid-template-columns: 1fr 365px;
   height: 100vh;
   overflow: hidden;
 }
@@ -10,23 +10,77 @@
   grid-column: 1 / -1;
   background-color: var(--surface-header);
   border-bottom: 1px solid var(--border);
-  padding: 0.85rem 1.75rem;
+  padding: 0.75rem 1.5rem;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 1.25rem;
+  gap: 1.15rem;
+}
+
+.dual-search-bars {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.7rem;
+  flex: 1;
+  max-width: 780px;
 }
 
 .search-form {
   display: flex;
-  flex: 1;
-  max-width: 540px;
-  gap: 0.5rem;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.25rem 0.3rem 0.25rem 0.65rem;
+  background-color: rgba(10, 13, 22, 0.85);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.search-form.search-anime:focus-within {
+  border-color: rgba(129, 140, 248, 0.75);
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.16);
+}
+
+.search-form.search-game:focus-within {
+  border-color: rgba(52, 211, 153, 0.75);
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.16);
+}
+
+.search-kind-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.dot-anime {
+  background-color: #818cf8;
+  box-shadow: 0 0 8px rgba(129, 140, 248, 0.7);
+}
+
+.dot-game {
+  background-color: #34d399;
+  box-shadow: 0 0 8px rgba(52, 211, 153, 0.7);
 }
 
 .search-form input {
   flex: 1;
-  min-width: 180px;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  padding: 0.38rem 0.25rem;
+  box-shadow: none;
+}
+
+.search-form input:focus {
+  border: none;
+  box-shadow: none;
+}
+
+.search-form button {
+  padding: 0.4rem 0.75rem;
+  font-size: 0.82rem;
+  border-radius: 7px;
 }
 
 #search-results-section {
@@ -36,10 +90,35 @@
   overflow-y: auto;
 }
 
+.status-banner.info {
+  background-color: rgba(16, 185, 129, 0.1);
+  border: 1px solid rgba(52, 211, 153, 0.35);
+  color: #a7f3d0;
+  line-height: 1.45;
+}
+
+.status-banner.info code {
+  font-family: var(--font-mono);
+  font-size: 0.84rem;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.3);
+}
+
+.results-section-header {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin-bottom: 0.85rem;
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: #cbd5e1;
+}
+
 #search-results {
   display: grid;
   gap: 0.9rem;
-  grid-template-columns: repeat(auto-fill, minmax(235px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
 }
 
 .anime-card {
@@ -73,8 +152,10 @@
   height: 112px;
   width: 80px;
   object-fit: cover;
+  object-position: top center;
   border-radius: 8px;
   flex-shrink: 0;
+  background-color: var(--bg);
 }
 
 .img-fallback {
@@ -90,6 +171,14 @@
   flex-shrink: 0;
 }
 
+.anime-info-col {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
 .anime-title {
   font-size: 0.95rem;
   font-weight: 600;
@@ -99,6 +188,46 @@
 
 .anime-card button {
   width: 100%;
+}
+
+/* TickTick-style colored pill tags */
+.media-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.32rem;
+  padding: 0.12rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1.35;
+  flex-shrink: 0;
+}
+
+.tag-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+}
+
+.tag-anime {
+  background-color: rgba(99, 102, 241, 0.18);
+  border: 1px solid rgba(129, 140, 248, 0.38);
+  color: #c7d2fe;
+}
+
+.tag-anime .tag-dot {
+  background-color: #818cf8;
+}
+
+.tag-game {
+  background-color: rgba(16, 185, 129, 0.16);
+  border: 1px solid rgba(52, 211, 153, 0.4);
+  color: #a7f3d0;
+}
+
+.tag-game .tag-dot {
+  background-color: #34d399;
 }
 
 #selected-animes {
@@ -123,9 +252,9 @@
 }
 
 .section-label {
-  font-size: 0.78rem;
+  font-size: 0.76rem;
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.08em;
   color: var(--muted);
   font-weight: 700;
 }
@@ -159,20 +288,16 @@
 
 .size-option.active {
   border-color: var(--accent);
-  background-color: rgba(59, 130, 246, 0.16);
+  background-color: rgba(59, 130, 246, 0.18);
 }
 
 .size-option.active span {
   color: #bfdbfe;
 }
 
-.split-hint {
+.split-hint.warn {
   margin: 0;
   font-size: 0.8rem;
-  color: var(--muted);
-}
-
-.split-hint.warn {
   color: #fca5a5;
 }
 
@@ -225,7 +350,7 @@
   padding: 0.45rem 0.6rem;
   background-color: var(--bg);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: 9px;
   font-size: 0.88rem;
 }
 
@@ -234,20 +359,33 @@
   align-items: center;
   gap: 0.55rem;
   min-width: 0;
+  flex: 1;
 }
 
 .selected-card-info img {
   width: 28px;
   height: 40px;
   object-fit: cover;
+  object-position: top center;
   border-radius: 4px;
   flex-shrink: 0;
 }
 
-.selected-card-info span {
+.selected-card-text {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+  flex: 1;
+}
+
+.selected-card-title {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  flex: 1;
+  min-width: 0;
+  font-weight: 500;
 }
 
 .remove-btn {
@@ -257,6 +395,7 @@
   background: transparent;
   border: 1px solid transparent;
   color: var(--muted);
+  flex-shrink: 0;
 }
 
 .remove-btn:hover {
@@ -290,7 +429,7 @@
 
 .code-value {
   font-family: var(--font-mono);
-  font-size: 0.94rem;
+  font-size: 0.92rem;
   font-weight: 700;
   letter-spacing: 0.04em;
   color: #93c5fd;

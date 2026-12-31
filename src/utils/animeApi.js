@@ -256,7 +256,7 @@ function resolveOfficialPortrait(node, portraitIdx) {
  * 3. Sample without replacement using sqrt-compressed popularity weights so
  *    recognizable characters appear often without making every board identical.
  */
-function buildRelevantPool(characters, quota) {
+export function buildRelevantPool(characters, quota) {
     if (characters.length === 0) return [];
 
     const nonBackground = characters.filter((c) => c.role !== "BACKGROUND");
@@ -282,7 +282,7 @@ function buildRelevantPool(characters, quota) {
     return pool;
 }
 
-function weightedSampleWithoutReplacement(pool, count, rng) {
+export function weightedSampleWithoutReplacement(pool, count, rng) {
     if (count <= 0 || pool.length === 0) return [];
     if (pool.length <= count) return [...pool];
 
@@ -328,10 +328,57 @@ export async function searchAnime(query, { signal } = {}) {
         .filter((item) => item.idMal != null)
         .slice(0, 9)
         .map((item) => ({
+            type: "anime",
             id: String(item.idMal),
             title: item.title?.english || item.title?.romaji || "Untitled",
             img: item.coverImage?.large || item.coverImage?.medium || "",
         }));
+}
+
+export async function fetchAnimeCharacterPools(animeIds, { signal } = {}) {
+    const numericIds = animeIds.map((id) => parseInt(id, 10)).filter((n) => Number.isFinite(n));
+    if (numericIds.length === 0) return new Map();
+
+    // Fetch AniList popularity/roles + Shikimori official MAL anime portraits in parallel
+    const [alData, shikiData] = await Promise.all([
+        postGraphQL(ANILIST_URL, ANILIST_CHARACTERS_QUERY, { ids: numericIds }, { signal }),
+        postGraphQL(
+            SHIKIMORI_URL,
+            SHIKIMORI_PORTRAITS_QUERY,
+            { ids: numericIds.join(",") },
+            { signal, timeoutMs: 8000 }
+        ).catch(() => null),
+    ]);
+
+    const alByMalId = new Map((alData?.Page?.media || []).map((m) => [m.idMal, m]));
+    const shikiPortraits = buildShikimoriPortraitIndex(shikiData?.animes);
+    const result = new Map();
+
+    for (const malId of numericIds) {
+        const media = alByMalId.get(malId);
+        const portraitIdx = shikiPortraits.get(malId);
+
+        const rawChars = (media?.characters?.edges || [])
+            .map((edge) => {
+                const node = edge?.node;
+                if (!node) return null;
+                const { img, fallbackImg } = resolveOfficialPortrait(node, portraitIdx);
+                return {
+                    id: `anime-${node.id}`,
+                    name: node.name?.full || "Unknown",
+                    img,
+                    fallbackImg,
+                    favorites: node.favourites || 0,
+                    role: edge.role || "SUPPORTING",
+                };
+            })
+            .filter(Boolean)
+            .sort((a, b) => (b.favorites - a.favorites) || a.id.localeCompare(b.id));
+
+        result.set(String(malId), rawChars);
+    }
+
+    return result;
 }
 
 export async function fetchBoardCharacters(animeIds, { boardSize = 24, seed = 1337, signal } = {}) {

@@ -8,65 +8,89 @@ import {
     getBoardSizeConfig,
 } from "../utils/boardCode.js";
 import { searchAnime } from "../utils/animeApi.js";
+import { checkIgdbStatus, searchGames } from "../utils/gameApi.js";
 
 const SIZE_LIST = [BOARD_SIZES.small, BOARD_SIZES.medium, BOARD_SIZES.large];
 
 const QUICK_TEST_PRESET = [
     {
+        type: "anime",
         id: "49596",
         title: "BLUE LOCK",
         img: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx137822-U8naszP96vzC.png",
     },
     {
+        type: "anime",
         id: "37521",
         title: "Vinland Saga",
         img: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx101348-2fhDFPCuMNiz.jpg",
     },
     {
+        type: "anime",
         id: "16498",
         title: "Attack on Titan",
         img: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx16498-buvcRTBx4NSm.jpg",
     },
     {
+        type: "anime",
         id: "61990",
         title: "Cyberpunk: Edgerunners 2",
         img: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx195539-4LdfmKIHzuxr.png",
     },
 ];
 
-function Search({ searchParams, setSearchParams, onSearch, loading }) {
+function entryKey(item) {
+    return `${item.type}:${item.id}`;
+}
+
+function TypeTag({ type }) {
+    const isGame = type === "game";
+    return (
+        <span className={`media-tag ${isGame ? "tag-game" : "tag-anime"}`}>
+            <span className="tag-dot" />
+            {isGame ? "Game" : "Anime"}
+        </span>
+    );
+}
+
+function SearchBar({ variant, placeholder, value, onChange, onSubmit, loading }) {
+    const isGame = variant === "game";
     return (
         <form
-            className="search-form"
+            className={`search-form ${isGame ? "search-game" : "search-anime"}`}
             onSubmit={(e) => {
                 e.preventDefault();
-                onSearch();
+                onSubmit();
             }}
         >
+            <span className={`search-kind-dot ${isGame ? "dot-game" : "dot-anime"}`} />
             <input
                 type="text"
-                placeholder="Search anime (e.g. Blue Lock, Naruto, Attack on Titan)..."
-                value={searchParams}
-                onChange={(e) => setSearchParams(e.target.value)}
-                aria-label="Search anime"
+                placeholder={placeholder}
+                value={value}
+                onChange={(e) => onChange(e.target.value)}
+                aria-label={placeholder}
             />
-            <button type="submit" disabled={loading || !searchParams.trim()}>
-                {loading ? "Searching..." : "Search"}
+            <button type="submit" disabled={loading || !value.trim()}>
+                {loading ? "..." : "Search"}
             </button>
         </form>
     );
 }
 
-function AnimeCard({ title, img, isSelected, disabled, onSelect }) {
+function ResultCard({ item, isSelected, disabled, onSelect }) {
     return (
         <div className={`anime-card ${isSelected ? "is-selected" : ""}`}>
             <div className="anime-name-img">
-                {img ? (
-                    <img src={img} alt={title} loading="lazy" />
+                {item.img ? (
+                    <img src={item.img} alt={item.title} loading="lazy" />
                 ) : (
                     <div className="img-fallback">No image</div>
                 )}
-                <div className="anime-title">{title}</div>
+                <div className="anime-info-col">
+                    <TypeTag type={item.type} />
+                    <div className="anime-title">{item.title}</div>
+                </div>
             </div>
             <button type="button" onClick={onSelect} disabled={isSelected || disabled}>
                 {isSelected ? "Added" : "Add"}
@@ -75,18 +99,23 @@ function AnimeCard({ title, img, isSelected, disabled, onSelect }) {
     );
 }
 
-function SelectedCard({ anime, onRemove }) {
+function SelectedCard({ item, onRemove }) {
     return (
         <div className="selected-card">
             <div className="selected-card-info">
-                {anime.img && <img src={anime.img} alt={anime.title} />}
-                <span>{anime.title}</span>
+                {item.img && <img src={item.img} alt={item.title} />}
+                <div className="selected-card-text">
+                    <span className="selected-card-title" title={item.title}>
+                        {item.title}
+                    </span>
+                    <TypeTag type={item.type} />
+                </div>
             </div>
             <button
                 type="button"
                 className="remove-btn"
                 onClick={onRemove}
-                aria-label={`Remove ${anime.title}`}
+                aria-label={`Remove ${item.title}`}
                 title="Remove"
             >
                 ×
@@ -98,10 +127,15 @@ function SelectedCard({ anime, onRemove }) {
 function CreateGame() {
     const navigate = useNavigate();
     const [results, setResults] = useState([]);
+    const [resultsType, setResultsType] = useState("anime");
     const [selected, setSelected] = useState([]);
     const [boardSize, setBoardSize] = useState("medium");
-    const [searchParams, setSearchParams] = useState("");
-    const [loading, setLoading] = useState(false);
+
+    const [animeQuery, setAnimeQuery] = useState("");
+    const [gameQuery, setGameQuery] = useState("");
+    const [loadingType, setLoadingType] = useState(null); // "anime" | "game" | null
+    const [igdbConfigured, setIgdbConfigured] = useState(true);
+
     const [error, setError] = useState("");
     const [hasSearched, setHasSearched] = useState(false);
     const [code, setCode] = useState("");
@@ -109,22 +143,24 @@ function CreateGame() {
     const abortRef = useRef(null);
 
     useEffect(() => {
+        checkIgdbStatus().then(({ configured }) => setIgdbConfigured(configured));
         return () => abortRef.current?.abort();
     }, []);
 
     const sizeConfig = getBoardSizeConfig(boardSize);
-    const selectedIds = new Set(selected.map((item) => item.id));
+    const selectedKeys = new Set(selected.map(entryKey));
     const overLimit = selected.length > sizeConfig.count;
 
-    const handleSearch = async () => {
-        const trimmed = searchParams.trim();
+    const handleAnimeSearch = async () => {
+        const trimmed = animeQuery.trim();
         if (!trimmed) return;
 
         abortRef.current?.abort();
         const controller = new AbortController();
         abortRef.current = controller;
 
-        setLoading(true);
+        setLoadingType("anime");
+        setResultsType("anime");
         setError("");
         setHasSearched(true);
 
@@ -137,20 +173,52 @@ function CreateGame() {
             setResults([]);
         } finally {
             if (!controller.signal.aborted) {
-                setLoading(false);
+                setLoadingType(null);
             }
         }
     };
 
-    const handleSelect = (result) => {
-        if (selectedIds.has(result.id) || selected.length >= sizeConfig.count) return;
-        setSelected((prev) => [...prev, result]);
+    const handleGameSearch = async () => {
+        const trimmed = gameQuery.trim();
+        if (!trimmed) return;
+
+        abortRef.current?.abort();
+        const controller = new AbortController();
+        abortRef.current = controller;
+
+        setLoadingType("game");
+        setResultsType("game");
+        setError("");
+        setHasSearched(true);
+
+        try {
+            const { results: gameResults, igdbConfigured: configured } = await searchGames(
+                trimmed,
+                { signal: controller.signal }
+            );
+            setIgdbConfigured(configured);
+            setResults(gameResults);
+        } catch (err) {
+            if (err.name === "AbortError") return;
+            setError(err.message || "Failed to search video games. Try again.");
+            setResults([]);
+        } finally {
+            if (!controller.signal.aborted) {
+                setLoadingType(null);
+            }
+        }
+    };
+
+    const handleSelect = (item) => {
+        if (selectedKeys.has(entryKey(item)) || selected.length >= sizeConfig.count) return;
+        setSelected((prev) => [...prev, item]);
         setCode("");
         setCopied(false);
     };
 
-    const handleRemove = (id) => {
-        setSelected((prev) => prev.filter((item) => item.id !== id));
+    const handleRemove = (item) => {
+        const target = entryKey(item);
+        setSelected((prev) => prev.filter((x) => entryKey(x) !== target));
         setCode("");
         setCopied(false);
     };
@@ -163,8 +231,8 @@ function CreateGame() {
 
     const handleQuickTestPreset = () => {
         setSelected((prev) => {
-            const existing = new Set(prev.map((a) => a.id));
-            const additions = QUICK_TEST_PRESET.filter((a) => !existing.has(a.id));
+            const existing = new Set(prev.map(entryKey));
+            const additions = QUICK_TEST_PRESET.filter((a) => !existing.has(entryKey(a)));
             return [...prev, ...additions].slice(0, sizeConfig.count);
         });
         setCode("");
@@ -179,10 +247,10 @@ function CreateGame() {
 
     const handleCodeCreation = () => {
         if (selected.length === 0 || overLimit) return;
-        const generated = encodeBoardCode(
-            selected.map((item) => item.id),
-            { size: boardSize, seed: generateRandomSeed() }
-        );
+        const generated = encodeBoardCode(selected, {
+            size: boardSize,
+            seed: generateRandomSeed(),
+        });
         setCode(generated);
         setCopied(false);
     };
@@ -202,10 +270,10 @@ function CreateGame() {
         if (selected.length === 0 || overLimit) return;
         const boardCode =
             code ||
-            encodeBoardCode(
-                selected.map((item) => item.id),
-                { size: boardSize, seed: generateRandomSeed() }
-            );
+            encodeBoardCode(selected, {
+                size: boardSize,
+                seed: generateRandomSeed(),
+            });
         if (!boardCode) return;
         navigate(`/play?code=${encodeURIComponent(boardCode)}`);
     };
@@ -214,14 +282,28 @@ function CreateGame() {
         <div id="createpage">
             <header id="create-header">
                 <Link to="/" className="brand-link">
-                    Guess Who? <span>Anime</span>
+                    Guess Who? <span>Anime &amp; Games</span>
                 </Link>
-                <Search
-                    searchParams={searchParams}
-                    setSearchParams={setSearchParams}
-                    onSearch={handleSearch}
-                    loading={loading}
-                />
+
+                <div className="dual-search-bars">
+                    <SearchBar
+                        variant="anime"
+                        placeholder="Search anime..."
+                        value={animeQuery}
+                        onChange={setAnimeQuery}
+                        onSubmit={handleAnimeSearch}
+                        loading={loadingType === "anime"}
+                    />
+                    <SearchBar
+                        variant="game"
+                        placeholder="Search video games..."
+                        value={gameQuery}
+                        onChange={setGameQuery}
+                        onSubmit={handleGameSearch}
+                        loading={loadingType === "game"}
+                    />
+                </div>
+
                 <Link to="/play" className="nav-btn">
                     Play Board
                 </Link>
@@ -229,27 +311,47 @@ function CreateGame() {
 
             <main id="search-results-section">
                 {error && <div className="status-banner error">{error}</div>}
-                {loading ? (
-                    <div className="empty-state">Searching anime...</div>
+
+                {resultsType === "game" && !igdbConfigured && (
+                    <div className="status-banner info">
+                        Built-in live games work out of the box:{" "}
+                        <strong>VALORANT</strong>, <strong>League of Legends</strong>, and{" "}
+                        <strong>Overwatch 2</strong>. Add free Twitch/IGDB keys to{" "}
+                        <code>.env.local</code> (see <code>.env.example</code>) to search all
+                        250,000+ video games.
+                    </div>
+                )}
+
+                {loadingType ? (
+                    <div className="empty-state">
+                        Searching {loadingType === "game" ? "video games" : "anime"}...
+                    </div>
                 ) : results.length === 0 ? (
                     <div className="empty-state">
                         {hasSearched
-                            ? "No anime found. Try a different title."
-                            : "Search for an anime above to add it to your Guess Who board."}
+                            ? `No ${resultsType === "game" ? "video games" : "anime"} found. Try a different title.`
+                            : "Search for anime or video games above — mix and match both on the same board!"}
                     </div>
                 ) : (
-                    <div id="search-results">
-                        {results.map((result) => (
-                            <AnimeCard
-                                key={result.id}
-                                title={result.title}
-                                img={result.img}
-                                isSelected={selectedIds.has(result.id)}
-                                disabled={selected.length >= sizeConfig.count}
-                                onSelect={() => handleSelect(result)}
-                            />
-                        ))}
-                    </div>
+                    <>
+                        <div className="results-section-header">
+                            <TypeTag type={resultsType} />
+                            <span>
+                                {resultsType === "game" ? "Video Game Results" : "Anime Results"}
+                            </span>
+                        </div>
+                        <div id="search-results">
+                            {results.map((item) => (
+                                <ResultCard
+                                    key={entryKey(item)}
+                                    item={item}
+                                    isSelected={selectedKeys.has(entryKey(item))}
+                                    disabled={selected.length >= sizeConfig.count}
+                                    onSelect={() => handleSelect(item)}
+                                />
+                            ))}
+                        </div>
+                    </>
                 )}
             </main>
 
@@ -274,7 +376,8 @@ function CreateGame() {
                     </div>
                     {overLimit && (
                         <p className="split-hint warn">
-                            Remove {selected.length - sizeConfig.count} anime to fit {sizeConfig.label}
+                            Remove {selected.length - sizeConfig.count} item(s) to fit{" "}
+                            {sizeConfig.label}
                         </p>
                     )}
                 </div>
@@ -302,13 +405,15 @@ function CreateGame() {
 
                 <div id="selected-div">
                     {selected.length === 0 ? (
-                        <p className="muted-text">Add at least 1 anime to generate a board code.</p>
+                        <p className="muted-text">
+                            Add at least 1 anime or video game to generate a board code.
+                        </p>
                     ) : (
-                        selected.map((anime) => (
+                        selected.map((item) => (
                             <SelectedCard
-                                key={anime.id}
-                                anime={anime}
-                                onRemove={() => handleRemove(anime.id)}
+                                key={entryKey(item)}
+                                item={item}
+                                onRemove={() => handleRemove(item)}
                             />
                         ))
                     )}
