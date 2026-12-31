@@ -180,11 +180,32 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 0.5rem;
 }
 
 .selected-header h2 {
   margin: 0;
   font-size: 1rem;
+}
+
+.selected-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.preset-btn {
+  padding: 0.28rem 0.6rem;
+  font-size: 0.78rem;
+  background: rgba(99, 102, 241, 0.16);
+  border-color: rgba(129, 140, 248, 0.4);
+  color: #c7d2fe;
+}
+
+.preset-btn:hover:not(:disabled) {
+  background: rgba(99, 102, 241, 0.3);
+  border-color: #818cf8;
+  color: #ffffff;
 }
 
 #selected-div {
@@ -268,8 +289,8 @@
 }
 
 .code-value {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 0.98rem;
+  font-family: var(--font-mono);
+  font-size: 0.94rem;
   font-weight: 700;
   letter-spacing: 0.04em;
   color: #93c5fd;

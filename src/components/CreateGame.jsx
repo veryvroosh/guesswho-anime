@@ -11,6 +11,29 @@ import { searchAnime } from "../utils/animeApi.js";
 
 const SIZE_LIST = [BOARD_SIZES.small, BOARD_SIZES.medium, BOARD_SIZES.large];
 
+const QUICK_TEST_PRESET = [
+    {
+        id: "49596",
+        title: "BLUE LOCK",
+        img: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx137822-U8naszP96vzC.png",
+    },
+    {
+        id: "37521",
+        title: "Vinland Saga",
+        img: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx101348-2fhDFPCuMNiz.jpg",
+    },
+    {
+        id: "16498",
+        title: "Attack on Titan",
+        img: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx16498-buvcRTBx4NSm.jpg",
+    },
+    {
+        id: "61990",
+        title: "Cyberpunk: Edgerunners 2",
+        img: "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx195539-4LdfmKIHzuxr.png",
+    },
+];
+
 function Search({ searchParams, setSearchParams, onSearch, loading }) {
     return (
         <form
@@ -138,6 +161,16 @@ function CreateGame() {
         setCopied(false);
     };
 
+    const handleQuickTestPreset = () => {
+        setSelected((prev) => {
+            const existing = new Set(prev.map((a) => a.id));
+            const additions = QUICK_TEST_PRESET.filter((a) => !existing.has(a.id));
+            return [...prev, ...additions].slice(0, sizeConfig.count);
+        });
+        setCode("");
+        setCopied(false);
+    };
+
     const handleSizeChange = (nextSize) => {
         setBoardSize(nextSize);
         setCode("");
@@ -175,15 +208,6 @@ function CreateGame() {
             );
         if (!boardCode) return;
         navigate(`/play?code=${encodeURIComponent(boardCode)}`);
-    };
-
-    const getSplitHint = () => {
-        if (selected.length === 0) return `${sizeConfig.cols}×${sizeConfig.rows} = ${sizeConfig.count} characters`;
-        if (overLimit) return `Remove ${selected.length - sizeConfig.count} anime to fit ${sizeConfig.label}`;
-        const base = Math.floor(sizeConfig.count / selected.length);
-        const rem = sizeConfig.count % selected.length;
-        if (rem === 0) return `${base} characters per anime (${sizeConfig.count} total)`;
-        return `${base}–${base + 1} characters per anime (${rem} random anime get +1)`;
     };
 
     return (
@@ -248,18 +272,32 @@ function CreateGame() {
                             </button>
                         ))}
                     </div>
-                    <p className={`split-hint ${overLimit ? "warn" : ""}`}>{getSplitHint()}</p>
+                    {overLimit && (
+                        <p className="split-hint warn">
+                            Remove {selected.length - sizeConfig.count} anime to fit {sizeConfig.label}
+                        </p>
+                    )}
                 </div>
 
                 <div className="selected-header">
                     <h2>
                         Selected ({selected.length}/{sizeConfig.count})
                     </h2>
-                    {selected.length > 0 && (
-                        <button type="button" className="text-btn" onClick={handleClearAll}>
-                            Clear
+                    <div className="selected-header-actions">
+                        <button
+                            type="button"
+                            className="preset-btn"
+                            onClick={handleQuickTestPreset}
+                            title="Add Blue Lock, Vinland Saga, Attack on Titan, and Cyberpunk: Edgerunners 2"
+                        >
+                            ⚡ Quick Test
                         </button>
-                    )}
+                        {selected.length > 0 && (
+                            <button type="button" className="text-btn" onClick={handleClearAll}>
+                                Clear
+                            </button>
+                        )}
+                    </div>
                 </div>
 
                 <div id="selected-div">
