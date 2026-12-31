@@ -2,6 +2,7 @@ import { Link, useLocation, useNavigate } from "react-router";
 import { useEffect, useMemo, useState } from "react";
 import "../styles/CustomBoard.css";
 import {
+    buildInviteUrl,
     encodeCustomBoardCode,
     generateRandomSeed,
     getBoardSizeConfig,
@@ -73,7 +74,7 @@ function CustomBoard() {
     const [error, setError] = useState("");
 
     const [generatedCode, setGeneratedCode] = useState("");
-    const [copied, setCopied] = useState(false);
+    const [copiedWhat, setCopiedWhat] = useState(""); // "link" | "code" | ""
 
     // Recommended equal split per anime/game
     const recommendedByKey = useMemo(() => {
@@ -155,7 +156,7 @@ function CustomBoard() {
 
     const toggleCharacter = (key, charIndex, charName) => {
         setGeneratedCode("");
-        setCopied(false);
+        setCopiedWhat("");
 
         setPicksByKey((prev) => {
             const next = new Map(prev);
@@ -179,7 +180,7 @@ function CustomBoard() {
     const handleAutoFill = () => {
         if (spotsRemaining <= 0) return;
         setGeneratedCode("");
-        setCopied(false);
+        setCopiedWhat("");
 
         const next = new Map();
         const usedNames = new Set(pickedNames);
@@ -234,7 +235,7 @@ function CustomBoard() {
     const handleClearAll = () => {
         setPicksByKey(new Map());
         setGeneratedCode("");
-        setCopied(false);
+        setCopiedWhat("");
     };
 
     const handleGenerateCode = () => {
@@ -256,15 +257,16 @@ function CustomBoard() {
             seed: generateRandomSeed(),
         });
         setGeneratedCode(code);
-        setCopied(false);
+        setCopiedWhat("");
     };
 
-    const handleCopyCode = async () => {
+    const handleCopy = async (kind) => {
         if (!generatedCode) return;
+        const text = kind === "link" ? buildInviteUrl(generatedCode) : generatedCode;
         try {
-            await navigator.clipboard.writeText(generatedCode);
-            setCopied(true);
-            setTimeout(() => setCopied(false), 2000);
+            await navigator.clipboard.writeText(text);
+            setCopiedWhat(kind);
+            setTimeout(() => setCopiedWhat(""), 2000);
         } catch {
             // Ignore clipboard failure
         }
@@ -432,19 +434,22 @@ function CustomBoard() {
                         </p>
                         <code className="custom-code-box">{generatedCode}</code>
                         <div className="custom-modal-actions">
-                            <button type="button" onClick={handleCopyCode}>
-                                {copied ? "Copied!" : "Copy Code"}
+                            <button type="button" onClick={() => handleCopy("link")}>
+                                {copiedWhat === "link" ? "Link Copied!" : "Copy Invite Link"}
                             </button>
-                            <button
-                                type="button"
-                                className="primary-btn"
-                                onClick={() =>
-                                    navigate(`/play?code=${encodeURIComponent(generatedCode)}`)
-                                }
-                            >
-                                Play Board →
+                            <button type="button" onClick={() => handleCopy("code")}>
+                                {copiedWhat === "code" ? "Copied!" : "Copy Code"}
                             </button>
                         </div>
+                        <button
+                            type="button"
+                            className="primary-btn"
+                            onClick={() =>
+                                navigate(`/play?code=${encodeURIComponent(generatedCode)}`)
+                            }
+                        >
+                            Play Board →
+                        </button>
                         <button
                             type="button"
                             className="text-btn"

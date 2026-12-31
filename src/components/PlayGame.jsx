@@ -1,7 +1,12 @@
 import { Link, useSearchParams } from "react-router";
 import { useEffect, useMemo, useState } from "react";
 import "../styles/PlayPage.css";
-import { BOARD_SIZES, decodeBoardCode } from "../utils/boardCode.js";
+import {
+    BOARD_SIZES,
+    buildInviteUrl,
+    decodeBoardCode,
+    extractCodeFromInput,
+} from "../utils/boardCode.js";
 import { shuffleArray } from "../utils/animeApi.js";
 import { fetchMixedBoardCharacters } from "../utils/boardEngine.js";
 
@@ -117,7 +122,7 @@ function PlayGame() {
 
     const [loading, setLoading] = useState(false);
     const [fetchError, setFetchError] = useState("");
-    const [copied, setCopied] = useState(false);
+    const [copiedWhat, setCopiedWhat] = useState(""); // "link" | "code" | ""
     const [reloadTick, setReloadTick] = useState(0);
 
     const ongoing = boardSpec !== null;
@@ -135,9 +140,9 @@ function PlayGame() {
         setInputError("");
 
         try {
-            const trimmed = codeInput.trim();
-            decodeBoardCode(trimmed);
-            setSearchParams({ code: trimmed });
+            const extracted = extractCodeFromInput(codeInput);
+            decodeBoardCode(extracted);
+            setSearchParams({ code: extracted });
         } catch (err) {
             setInputError(err.message || "Invalid board code.");
         }
@@ -229,12 +234,13 @@ function PlayGame() {
         setChars((prev) => shuffleArray(prev));
     };
 
-    const handleCopyCode = async () => {
+    const handleCopy = async (kind) => {
         if (!urlCode) return;
+        const text = kind === "link" ? buildInviteUrl(urlCode) : urlCode;
         try {
-            await navigator.clipboard.writeText(urlCode);
-            setCopied(true);
-            setTimeout(() => setCopied(false), 2000);
+            await navigator.clipboard.writeText(text);
+            setCopiedWhat(kind);
+            setTimeout(() => setCopiedWhat(""), 2000);
         } catch {
             // Ignore clipboard failure
         }
@@ -262,11 +268,11 @@ function PlayGame() {
                 {!ongoing && (
                     <form id="enter-code-div" onSubmit={handleStart}>
                         <h1>Play Guess Who</h1>
-                        <p>Paste a board code from your friend to load the exact same characters.</p>
+                        <p>Paste a board code or invite link from your friend to load the same board.</p>
                         <div className="code-input-row">
                             <input
                                 type="text"
-                                placeholder="e.g. GW-QZ7B-8GD2-C920"
+                                placeholder="Paste code or invite link..."
                                 value={codeInput}
                                 onChange={(e) => setCodeInput(e.target.value)}
                                 aria-label="Board code"
@@ -349,10 +355,17 @@ function PlayGame() {
                                 <button
                                     type="button"
                                     className="code-pill-btn"
-                                    onClick={handleCopyCode}
-                                    title="Copy board code to clipboard"
+                                    onClick={() => handleCopy("link")}
+                                    title="Copy shareable invite link"
                                 >
-                                    {copied ? "Copied!" : "Copy Code"}
+                                    {copiedWhat === "link" ? "Link Copied!" : "Copy Invite Link"}
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => handleCopy("code")}
+                                    title="Copy board code"
+                                >
+                                    {copiedWhat === "code" ? "Copied!" : "Copy Code"}
                                 </button>
                                 <button type="button" onClick={handleShuffle}>
                                     Shuffle

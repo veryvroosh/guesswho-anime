@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import "../styles/CreatePage.css";
 import {
     BOARD_SIZES,
+    buildInviteUrl,
     encodeBoardCode,
     generateRandomSeed,
     getBoardSizeConfig,
@@ -139,7 +140,7 @@ function CreateGame() {
     const [checkingKeys, setCheckingKeys] = useState(() => new Set());
     const [unavailableKeys, setUnavailableKeys] = useState(() => new Set());
     const [code, setCode] = useState("");
-    const [copied, setCopied] = useState(false);
+    const [copiedWhat, setCopiedWhat] = useState(""); // "link" | "code" | ""
     const [showBuildPrompt, setShowBuildPrompt] = useState(false);
 
     const abortRef = useRef({ anime: null, game: null });
@@ -285,20 +286,20 @@ function CreateGame() {
             return [...prev, item];
         });
         setCode("");
-        setCopied(false);
+        setCopiedWhat("");
     };
 
     const handleRemove = (item) => {
         const target = entryKey(item);
         setSelected((prev) => prev.filter((x) => entryKey(x) !== target));
         setCode("");
-        setCopied(false);
+        setCopiedWhat("");
     };
 
     const handleClearAll = () => {
         setSelected([]);
         setCode("");
-        setCopied(false);
+        setCopiedWhat("");
     };
 
     const handleQuickTestPreset = () => {
@@ -308,13 +309,13 @@ function CreateGame() {
             return [...prev, ...additions].slice(0, sizeConfig.count);
         });
         setCode("");
-        setCopied(false);
+        setCopiedWhat("");
     };
 
     const handleSizeChange = (nextSize) => {
         setBoardSize(nextSize);
         setCode("");
-        setCopied(false);
+        setCopiedWhat("");
     };
 
     const handleRandomBoard = () => {
@@ -324,7 +325,7 @@ function CreateGame() {
             seed: generateRandomSeed(),
         });
         setCode(generated);
-        setCopied(false);
+        setCopiedWhat("");
         setShowBuildPrompt(false);
     };
 
@@ -334,15 +335,16 @@ function CreateGame() {
         navigate("/custom", { state: { selected, boardSize } });
     };
 
-    const handleCopyCode = async () => {
+    const handleCopy = async (kind) => {
         if (!code) return;
+        const text = kind === "link" ? buildInviteUrl(code) : code;
         try {
-            await navigator.clipboard.writeText(code);
-            setCopied(true);
-            setTimeout(() => setCopied(false), 2000);
+            await navigator.clipboard.writeText(text);
+            setCopiedWhat(kind);
+            setTimeout(() => setCopiedWhat(""), 2000);
         } catch {
             updateTab(activeTab, {
-                error: "Could not copy automatically — select and copy the code manually.",
+                error: "Could not copy automatically — select and copy manually.",
             });
         }
     };
@@ -561,16 +563,19 @@ function CreateGame() {
 
                     {code && (
                         <div className="code-output-box">
-                            <span className="code-label">Share this code with your friend:</span>
+                            <span className="code-label">Send the invite link or code to your friend:</span>
                             <code className="code-value">{code}</code>
                             <div className="code-actions">
-                                <button type="button" onClick={handleCopyCode}>
-                                    {copied ? "Copied!" : "Copy Code"}
+                                <button type="button" onClick={() => handleCopy("link")}>
+                                    {copiedWhat === "link" ? "Link Copied!" : "Copy Invite Link"}
                                 </button>
-                                <button type="button" className="primary-btn" onClick={handlePlayNow}>
-                                    Play Board →
+                                <button type="button" onClick={() => handleCopy("code")}>
+                                    {copiedWhat === "code" ? "Copied!" : "Copy Code"}
                                 </button>
                             </div>
+                            <button type="button" className="primary-btn" onClick={handlePlayNow}>
+                                Play Board →
+                            </button>
                         </div>
                     )}
                 </div>
