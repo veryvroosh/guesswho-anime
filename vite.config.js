@@ -60,10 +60,13 @@ function collectCandidateWikiBases(game, parent) {
         for (const slug of buildWikiSlugs(name)) {
             add(`https://${slug}.wiki.gg`);
             add(`https://${slug}.fandom.com`);
+            if (slug.length <= 14 && !slug.endsWith("game")) {
+                add(`https://${slug}game.fandom.com`);
+            }
         }
     }
 
-    return out.slice(0, 6);
+    return out.slice(0, 8);
 }
 
 async function fetchMediaWikiJson(url) {
@@ -419,13 +422,15 @@ function igdbProxyPlugin(env) {
                             if (candidateBases.length === 0) return [gid, []];
 
                             const wikiGameName = parent?.name || game?.name || "";
+                            let bestChars = [];
                             for (const baseUrl of candidateBases) {
                                 const chars = await fetchWikiCharactersForGame(baseUrl, wikiGameName);
-                                if (chars.length >= 6) {
-                                    return [gid, chars];
+                                if (chars.length > bestChars.length) {
+                                    bestChars = chars;
                                 }
+                                if (bestChars.length >= 6) break;
                             }
-                            return [gid, []];
+                            return [gid, bestChars];
                         });
 
                         const [igdbChars, wikiEntries] = await Promise.all([
@@ -438,7 +443,7 @@ function igdbProxyPlugin(env) {
                         for (const gid of uncachedIds) {
                             const wikiList = wikiByGame.get(gid) || [];
                             let resolved;
-                            if (wikiList.length >= 4) {
+                            if (wikiList.length >= 3) {
                                 resolved = wikiList;
                             } else {
                                 const parentId = metaById.get(gid)?.parent_game;
