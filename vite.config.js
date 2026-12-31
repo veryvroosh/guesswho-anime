@@ -20,7 +20,29 @@ function extractMediaWikiBases(websites) {
         const wikiGgMatch = url.match(/^https?:\/\/([a-z0-9-]+\.wiki\.gg)/i);
         if (wikiGgMatch) bases.push(`https://${wikiGgMatch[1]}`);
     }
+    // If IGDB links a custom *.wiki domain (e.g. gta.wiki, hollowknight.wiki),
+    // also derive its Fandom/wiki.gg equivalents from the hostname prefix
+    for (const w of websites) {
+        const url = w?.url || "";
+        const customWiki = url.match(/^https?:\/\/(?:www\.)?([a-z0-9-]+)\.wiki(?:\/|$)/i);
+        if (customWiki && customWiki[1].length >= 2) {
+            bases.push(`https://${customWiki[1]}.wiki.gg`);
+            bases.push(`https://${customWiki[1]}.fandom.com`);
+        }
+    }
     return bases;
+}
+
+function buildBaseAcronym(gameName) {
+    const clean = (gameName || "").replace(/\s*\([^)]*\)\s*/g, "").split(":")[0].trim();
+    const withoutTrailingNum = clean.replace(/\s+(i{1,3}|iv|v|vi|[0-9]+)$/i, "").trim();
+    const words = withoutTrailingNum
+        .replace(/[^a-zA-Z0-9\s]/g, " ")
+        .trim()
+        .split(/\s+/)
+        .filter((w) => w.length > 0 && !/^(the|of|in|on|and|a|an)$/i.test(w));
+    if (words.length < 2 || words.length > 5) return "";
+    return words.map((w) => w[0]).join("").toLowerCase();
 }
 
 function buildWikiSlugs(gameName) {
@@ -35,11 +57,16 @@ function buildWikiSlugs(gameName) {
     const cleanFull = gameName.replace(/\s*\([^)]*\)\s*/g, "").trim();
     const beforeColon = cleanFull.split(":")[0].trim();
     const noNumber = beforeColon.replace(/\s+(i{1,3}|iv|v|vi|[0-9]+)$/i, "").trim();
+    const words = noNumber.split(/\s+/).filter(Boolean);
+    const firstTwo = words.length >= 3 ? words.slice(0, 2).join(" ") : "";
+    const acronym = buildBaseAcronym(cleanFull);
 
-    for (const candidate of [cleanFull, beforeColon, noNumber]) {
+    for (const candidate of [cleanFull, beforeColon, noNumber, firstTwo]) {
         const slug = toSlug(candidate);
         if (slug.length >= 3 && slug.length <= 28) slugs.add(slug);
     }
+    if (acronym.length >= 3) slugs.add(acronym);
+
     return [...slugs];
 }
 
@@ -66,7 +93,7 @@ function collectCandidateWikiBases(game, parent) {
         }
     }
 
-    return out.slice(0, 8);
+    return out.slice(0, 10);
 }
 
 async function fetchMediaWikiJson(url) {
@@ -111,6 +138,15 @@ async function findCharacterCategories(baseUrl, gameName) {
             const titleBase = cleanName.split(":")[0].trim();
             pushDirect(`Category:${titleBase} Characters`);
             pushDirect(`Category:Characters in ${titleBase}`);
+        }
+        // Acronym-based category names (e.g. "Grand Theft Auto V" -> "Category:Characters in GTA V")
+        const acronym = buildBaseAcronym(cleanName).toUpperCase();
+        if (acronym.length >= 3) {
+            const suffixMatch = cleanName.match(/\s+(i{1,3}|iv|v|vi|[0-9]+)$/i);
+            const suffix = suffixMatch ? suffixMatch[1].toUpperCase() : subName ? cleanName.split(":")[1].trim() : "";
+            const abbrTitle = suffix ? `${acronym} ${suffix}` : acronym;
+            pushDirect(`Category:Characters in ${abbrTitle}`);
+            pushDirect(`Category:${abbrTitle} Characters`);
         }
     }
 
@@ -564,17 +600,18 @@ function igdbProxyPlugin(env) {
                             if (candidateBases.length === 0) return [gid, []];
 
                             const wikiGameName = parent?.name || game?.name || "";
+                            const results = await Promise.all(
+                                candidateBases.map((baseUrl) =>
+                                    fetchWikiCharactersForGame(baseUrl, wikiGameName)
+                                )
+                            );
                             let best = { chars: [], isGameSpecific: false };
-                            for (const baseUrl of candidateBases) {
-                                const res = await fetchWikiCharactersForGame(baseUrl, wikiGameName);
+                            for (const r of results) {
                                 const isBetter =
-                                    (res.isGameSpecific && !best.isGameSpecific && res.chars.length >= 3) ||
-                                    (res.isGameSpecific === best.isGameSpecific &&
-                                        res.chars.length > best.chars.length);
-                                if (isBetter) {
-                                    best = res;
-                                }
-                                if (best.isGameSpecific && best.chars.length >= 6) break;
+                                    (r.isGameSpecific && !best.isGameSpecific && r.chars.length >= 3) ||
+                                    (r.isGameSpecific === best.isGameSpecific &&
+                                        r.chars.length > best.chars.length);
+                                if (isBetter) best = r;
                             }
                             return [gid, best.chars];
                         });
