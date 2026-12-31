@@ -237,21 +237,21 @@ export async function fetchGameCharacterPools(gameIds, { signal } = {}) {
                     { signal }
                 );
                 const data = await res.json();
-                const allChars = data?.characters || [];
+                const byGame = data?.byGame || {};
 
                 for (const id of igdbIds) {
-                    const numId = parseInt(id, 10);
-                    const matching = allChars
-                        .filter((c) => Array.isArray(c.games) && c.games.includes(numId) && c.mug_shot?.image_id)
+                    const rawList = byGame[id] || byGame[String(id)] || [];
+                    const matching = rawList
+                        .filter((c) => c?.name && c?.img)
                         .map((c) => ({
                             id: `game-${id}-${c.id}`,
                             name: c.name,
-                            img: `https://images.igdb.com/igdb/image/upload/t_720p/${c.mug_shot.image_id}.jpg`,
-                            fallbackImg: `https://images.igdb.com/igdb/image/upload/t_cover_big/${c.mug_shot.image_id}.jpg`,
-                            favorites: 100,
+                            img: c.img,
+                            fallbackImg: c.fallbackImg || c.img,
+                            favorites: c.favorites || 100,
                             role: "MAIN",
                         }))
-                        .sort((a, b) => a.id.localeCompare(b.id));
+                        .sort((a, b) => (b.favorites - a.favorites) || a.id.localeCompare(b.id));
 
                     result.set(id, matching);
                 }

@@ -2,6 +2,119 @@ import process from "node:process";
 import { defineConfig, loadEnv } from "vite";
 import react from "@vitejs/plugin-react";
 
+const WIKI_UA = "GuessWhoAnimeGames/1.0";
+
+function cleanCharacterTitle(title) {
+    return (title || "")
+        .replace(/\s*\((character|ai|npc|boss|dark souls|cyberpunk 2077|god of war|elden ring|video game)\)\s*$/i, "")
+        .trim();
+}
+
+function extractMediaWikiBase(websites) {
+    if (!Array.isArray(websites)) return null;
+    for (const w of websites) {
+        const url = w?.url || "";
+        const fandomMatch = url.match(/^https?:\/\/([a-z0-9-]+\.fandom\.com)/i);
+        if (fandomMatch) return `https://${fandomMatch[1]}`;
+    }
+    for (const w of websites) {
+        const url = w?.url || "";
+        const wikiGgMatch = url.match(/^https?:\/\/([a-z0-9-]+\.wiki\.gg)/i);
+        if (wikiGgMatch) return `https://${wikiGgMatch[1]}`;
+    }
+    return null;
+}
+
+async function fetchMediaWikiJson(url) {
+    const res = await fetch(url, {
+        headers: { "User-Agent": WIKI_UA, Accept: "application/json" },
+        signal: AbortSignal.timeout(8000),
+    });
+    if (!res.ok) return null;
+    return res.json();
+}
+
+async function fetchWikiCharactersForGame(baseUrl, gameName) {
+    try {
+        // 1. Find best Characters category on the wiki
+        const searchTerms = [`${gameName} Characters`, "Characters"];
+        let bestCat = null;
+        let bestScore = -999;
+
+        for (const term of searchTerms) {
+            const catJson = await fetchMediaWikiJson(
+                `${baseUrl}/api.php?action=query&list=search&srnamespace=14&srsearch=${encodeURIComponent(term)}&srlimit=12&format=json`
+            );
+            const candidates = (catJson?.query?.search || []).map((s) => s.title);
+            for (const title of candidates) {
+                const lower = title.toLowerCase();
+                let score = 0;
+                if (lower.includes("character")) score += 25;
+                if (lower.endsWith("characters")) score += 15;
+                if (lower.includes(gameName.toLowerCase())) score += 20;
+                if (/minor|cut|mentioned|unseen|deceased|voice|actor|template|stub|image|quest|quote|gallery|dlc|comic|novel|anime/.test(lower)) {
+                    score -= 35;
+                }
+                if (score > bestScore) {
+                    bestScore = score;
+                    bestCat = title;
+                }
+            }
+            if (bestScore >= 40) break;
+        }
+
+        if (!bestCat) bestCat = "Category:Characters";
+
+        // 2. Scan up to 1000 category members with byte lengths (2 fast requests max)
+        const allPages = [];
+        let gcmcontinue = "";
+        for (let round = 0; round < 2; round++) {
+            const url = `${baseUrl}/api.php?action=query&generator=categorymembers&gcmtitle=${encodeURIComponent(bestCat)}&gcmlimit=500&gcmnamespace=0&prop=info&format=json${gcmcontinue ? `&gcmcontinue=${encodeURIComponent(gcmcontinue)}` : ""}`;
+            const json = await fetchMediaWikiJson(url);
+            if (json?.query?.pages) {
+                allPages.push(...Object.values(json.query.pages));
+            }
+            gcmcontinue = json?.continue?.gcmcontinue || "";
+            if (!gcmcontinue) break;
+        }
+
+        if (allPages.length === 0) return [];
+
+        const top45 = allPages
+            .filter((p) => p.title && !/^(list of|category:|characters|npc)/i.test(p.title))
+            .sort((a, b) => (b.length || 0) - (a.length || 0))
+            .slice(0, 45);
+
+        if (top45.length === 0) return [];
+
+        // 3. Fetch portraits for the top 45 most prominent characters in ONE request
+        const pageIds = top45.map((p) => p.pageid).join("|");
+        const imgJson = await fetchMediaWikiJson(
+            `${baseUrl}/api.php?action=query&pageids=${pageIds}&prop=pageimages&piprop=thumbnail|original&pithumbsize=450&format=json`
+        );
+        const imgPages = imgJson?.query?.pages || {};
+
+        return top45
+            .map((p) => {
+                const img =
+                    imgPages[p.pageid]?.thumbnail?.source ||
+                    imgPages[p.pageid]?.original?.source ||
+                    "";
+                if (!img) return null;
+                return {
+                    id: `wiki-${p.pageid}`,
+                    name: cleanCharacterTitle(p.title),
+                    img,
+                    fallbackImg: imgPages[p.pageid]?.original?.source || img,
+                    favorites: p.length || 100,
+                };
+            })
+            .filter(Boolean);
+    } catch {
+        return [];
+    }
+}
+
 function igdbProxyPlugin(env) {
     const clientId = env.IGDB_CLIENT_ID || "";
     const clientSecret = env.IGDB_CLIENT_SECRET || "";
@@ -83,7 +196,8 @@ function igdbProxyPlugin(env) {
                     if (!clientId || !clientSecret) {
                         return sendJson(res, 503, {
                             error: "IGDB_NOT_CONFIGURED",
-                            message: "Set IGDB_CLIENT_ID and IGDB_CLIENT_SECRET in .env.local to search all IGDB games.",
+                            message:
+                                "Set IGDB_CLIENT_ID and IGDB_CLIENT_SECRET in .env.local to search all IGDB games.",
                         });
                     }
 
@@ -91,10 +205,28 @@ function igdbProxyPlugin(env) {
                         const q = (url.searchParams.get("q") || "").trim().replace(/"/g, '\\"');
                         if (!q) return sendJson(res, 200, { games: [] });
 
-                        const games = await queryIgdb(
+                        // Primary: substring match sorted by popularity (total_rating_count desc)
+                        const popularMatches = await queryIgdb(
                             "games",
-                            `search "${q}"; fields id, name, cover.image_id, total_rating_count, first_release_date; where game_type = (0, 8, 9, 10) & version_parent = null & cover != null; limit 15;`
+                            `fields id, name, cover.image_id, total_rating_count, first_release_date; where name ~ *"${q}"* & game_type = (0, 8, 9, 10) & version_parent = null & cover != null; sort total_rating_count desc; limit 15;`
                         );
+
+                        const byId = new Map(popularMatches.map((g) => [g.id, g]));
+
+                        // Fallback: IGDB full-text search if substring found fewer than 6 results
+                        if (byId.size < 6) {
+                            const textMatches = await queryIgdb(
+                                "games",
+                                `search "${q}"; fields id, name, cover.image_id, total_rating_count, first_release_date; where game_type = (0, 8, 9, 10) & version_parent = null & cover != null; limit 20;`
+                            );
+                            for (const g of textMatches) {
+                                if (!byId.has(g.id)) byId.set(g.id, g);
+                            }
+                        }
+
+                        const games = [...byId.values()]
+                            .sort((a, b) => (b.total_rating_count || 0) - (a.total_rating_count || 0))
+                            .slice(0, 15);
 
                         return sendJson(res, 200, { games });
                     }
@@ -107,15 +239,88 @@ function igdbProxyPlugin(env) {
                             .slice(0, 32);
 
                         if (rawIds.length === 0) {
-                            return sendJson(res, 200, { characters: [] });
+                            return sendJson(res, 200, { byGame: {} });
                         }
 
-                        const characters = await queryIgdb(
-                            "characters",
-                            `fields id, name, games, mug_shot.image_id; where games = (${rawIds.join(",")}) & mug_shot != null; limit 500;`
+                        // 1. Fetch game metadata (name, parent_game, wiki websites)
+                        const gamesMeta = await queryIgdb(
+                            "games",
+                            `fields id, name, parent_game, websites.url; where id = (${rawIds.join(",")}); limit 32;`
                         );
+                        const metaById = new Map(gamesMeta.map((g) => [g.id, g]));
 
-                        return sendJson(res, 200, { characters });
+                        // Also fetch parent games (e.g. Dark Souls: Remastered -> Dark Souls)
+                        const parentIds = [
+                            ...new Set(
+                                gamesMeta
+                                    .map((g) => g.parent_game)
+                                    .filter((pid) => pid && !metaById.has(pid))
+                            ),
+                        ];
+                        if (parentIds.length > 0) {
+                            const parentMeta = await queryIgdb(
+                                "games",
+                                `fields id, name, websites.url; where id = (${parentIds.join(",")}); limit 32;`
+                            );
+                            for (const p of parentMeta) metaById.set(p.id, p);
+                        }
+
+                        // 2. Fetch IGDB native characters for all game IDs + parent IDs in parallel with Wiki lookups
+                        const allLookupIds = [...new Set([...rawIds, ...parentIds])];
+                        const igdbCharsPromise = queryIgdb(
+                            "characters",
+                            `fields id, name, games, mug_shot.image_id; where games = (${allLookupIds.join(",")}) & mug_shot != null; limit 500;`
+                        ).catch(() => []);
+
+                        const wikiPromises = rawIds.map(async (gid) => {
+                            const game = metaById.get(gid);
+                            const parent = game?.parent_game ? metaById.get(game.parent_game) : null;
+                            const wikiBase =
+                                extractMediaWikiBase(game?.websites) ||
+                                extractMediaWikiBase(parent?.websites);
+                            if (!wikiBase) return [gid, []];
+
+                            const wikiGameName = parent?.name || game?.name || "";
+                            const chars = await fetchWikiCharactersForGame(wikiBase, wikiGameName);
+                            return [gid, chars];
+                        });
+
+                        const [igdbChars, wikiEntries] = await Promise.all([
+                            igdbCharsPromise,
+                            Promise.all(wikiPromises),
+                        ]);
+
+                        const wikiByGame = new Map(wikiEntries);
+                        const byGame = {};
+
+                        for (const gid of rawIds) {
+                            const wikiList = wikiByGame.get(gid) || [];
+                            if (wikiList.length >= 4) {
+                                byGame[gid] = wikiList;
+                                continue;
+                            }
+
+                            const parentId = metaById.get(gid)?.parent_game;
+                            const igdbList = igdbChars
+                                .filter(
+                                    (c) =>
+                                        Array.isArray(c.games) &&
+                                        (c.games.includes(gid) ||
+                                            (parentId && c.games.includes(parentId))) &&
+                                        c.mug_shot?.image_id
+                                )
+                                .map((c) => ({
+                                    id: `igdb-${c.id}`,
+                                    name: c.name,
+                                    img: `https://images.igdb.com/igdb/image/upload/t_720p/${c.mug_shot.image_id}.jpg`,
+                                    fallbackImg: `https://images.igdb.com/igdb/image/upload/t_cover_big/${c.mug_shot.image_id}.jpg`,
+                                    favorites: 100,
+                                }));
+
+                            byGame[gid] = wikiList.length >= igdbList.length ? wikiList : igdbList;
+                        }
+
+                        return sendJson(res, 200, { byGame });
                     }
 
                     return sendJson(res, 404, { error: "Unknown IGDB proxy route" });

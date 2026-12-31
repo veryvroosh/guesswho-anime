@@ -58,12 +58,15 @@ export async function fetchMixedBoardCharacters(entries, { boardSize = 24, seed 
         let selected;
         let pool;
 
-        if (entry.type === "anime") {
+        const hasWeightedScores =
+            available.length > 1 &&
+            available[0].favorites !== available[available.length - 1].favorites;
+
+        if (entry.type === "anime" || hasWeightedScores) {
             pool = buildRelevantPool(available, quota);
             selected = weightedSampleWithoutReplacement(pool, quota, rng);
         } else {
-            // Game rosters (e.g. Valorant agents, LoL champions, Overwatch heroes, IGDB chars)
-            // don't have skewed favorites counts, so sample uniformly with the deterministic seed
+            // Uniform rosters (e.g. Valorant agents, LoL champions, Overwatch heroes)
             pool = available;
             selected = shuffleArray(pool, rng).slice(0, quota);
         }
