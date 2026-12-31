@@ -1,7 +1,8 @@
 // Crockford Base32 (no confusing I, L, O, U) for clean game-like codes: GW-XXXX-XXXX-...
 const B32_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
 const CODE_VERSION_V1 = 1; // Anime-only legacy GW codes
-const CODE_VERSION_V2 = 2; // Mixed Anime + Video Game GW codes
+const CODE_VERSION_V2 = 2; // Mixed Anime + Video Game random GW codes
+const CODE_VERSION_V3 = 3; // Custom hand-picked character GW codes
 
 export const BOARD_SIZES = {
     small: { key: "small", codeId: 0, label: "Small", cols: 4, rows: 4, count: 16 },
@@ -164,6 +165,54 @@ export function encodeBoardCode(items, { size = "medium", seed = generateRandomS
     return formatCodeGroups(bytesToBase32(payload));
 }
 
+/**
+ * Encodes a hand-picked Custom Board into a compact GW-... code (v3).
+ * customPicks: Array of { type: "anime" | "game", id: string, indices: number[] }
+ */
+export function encodeCustomBoardCode(
+    customPicks,
+    { size = "medium", seed = generateRandomSeed() } = {}
+) {
+    const sizeCfg = getBoardSizeConfig(size);
+    const cleanPicks = [];
+
+    for (const group of customPicks || []) {
+        const numericId = parseInt(group.id, 10);
+        if (!Number.isFinite(numericId) || numericId <= 0) continue;
+        const type = group.type === "game" ? "game" : "anime";
+        const uniqueIndices = [
+            ...new Set(
+                (group.indices || [])
+                    .map((n) => parseInt(n, 10))
+                    .filter((n) => Number.isFinite(n) && n >= 0)
+            ),
+        ].sort((a, b) => a - b);
+
+        if (uniqueIndices.length === 0) continue;
+        cleanPicks.push({ type, numericId, indices: uniqueIndices });
+    }
+
+    if (cleanPicks.length === 0) return "";
+
+    const safeSeed = seed & 0xffff;
+    const header = ((CODE_VERSION_V3 & 0x0f) << 4) | (sizeCfg.codeId & 0x0f);
+    const rawBody = [header];
+
+    for (const group of cleanPicks) {
+        const packed = group.numericId * 2 + (group.type === "game" ? 1 : 0);
+        encodeVarint(packed, rawBody);
+        encodeVarint(group.indices.length, rawBody);
+        for (const charIdx of group.indices) {
+            encodeVarint(charIdx, rawBody);
+        }
+    }
+
+    const maskedBody = xorMaskWithSeed(rawBody, safeSeed);
+    const payload = [(safeSeed >>> 8) & 0xff, safeSeed & 0xff, ...maskedBody];
+    payload.push(computeChecksum(payload));
+    return formatCodeGroups(bytesToBase32(payload));
+}
+
 // Legacy base-62 decoder so pre-GW codes (e.g. "cTW-k") still work
 const LEGACY_ALPHABET = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
 
@@ -239,11 +288,61 @@ export function decodeBoardCode(rawCode) {
     const version = (header >>> 4) & 0x0f;
     const sizeCodeId = header & 0x0f;
 
-    if ((version !== CODE_VERSION_V1 && version !== CODE_VERSION_V2) || !SIZE_BY_CODE_ID[sizeCodeId]) {
+    if (
+        (version !== CODE_VERSION_V1 &&
+            version !== CODE_VERSION_V2 &&
+            version !== CODE_VERSION_V3) ||
+        !SIZE_BY_CODE_ID[sizeCodeId]
+    ) {
         throw new Error("Unsupported board code version.");
     }
 
     const sizeConfig = SIZE_BY_CODE_ID[sizeCodeId];
+
+    if (version === CODE_VERSION_V3) {
+        const customPicks = [];
+        let idx = 1;
+
+        while (idx < body.length) {
+            const entryRes = decodeVarint(body, idx);
+            idx = entryRes.nextIdx;
+            const type = entryRes.value % 2 === 1 ? "game" : "anime";
+            const id = Math.floor(entryRes.value / 2);
+            if (id <= 0) throw new Error("Corrupted entry in custom board code.");
+
+            const countRes = decodeVarint(body, idx);
+            idx = countRes.nextIdx;
+            const pickCount = countRes.value;
+            if (pickCount <= 0 || pickCount > sizeConfig.count) {
+                throw new Error("Corrupted character count in custom board code.");
+            }
+
+            const indices = [];
+            for (let k = 0; k < pickCount; k++) {
+                const charRes = decodeVarint(body, idx);
+                idx = charRes.nextIdx;
+                indices.push(charRes.value);
+            }
+
+            customPicks.push({ type, id: String(id), indices });
+        }
+
+        if (customPicks.length === 0) {
+            throw new Error("Custom board code has no characters.");
+        }
+
+        const entries = customPicks.map(({ type, id }) => ({ type, id }));
+        return {
+            mode: "custom",
+            size: sizeConfig.key,
+            sizeConfig,
+            seed,
+            entries,
+            customPicks,
+            animeIds: entries.filter((e) => e.type === "anime").map((e) => e.id),
+        };
+    }
+
     const decodedEntries = [];
     let idx = 1;
 
@@ -272,10 +371,12 @@ export function decodeBoardCode(rawCode) {
     }
 
     return {
+        mode: "random",
         size: sizeConfig.key,
         sizeConfig,
         seed,
         entries,
+        customPicks: null,
         animeIds: entries.filter((e) => e.type === "anime").map((e) => e.id),
     };
 }

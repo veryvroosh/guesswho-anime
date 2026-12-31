@@ -535,3 +535,86 @@
   min-width: 200px;
   padding: 0.65rem 1.25rem;
 }
+
+.build-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(8, 11, 18, 0.76);
+  backdrop-filter: blur(5px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 40;
+  padding: 1rem;
+}
+
+.build-modal {
+  width: 100%;
+  max-width: 480px;
+  padding: 1.75rem;
+  background: rgba(20, 25, 40, 0.98);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  border-radius: 18px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.build-modal h2 {
+  margin: 0;
+  font-size: 1.4rem;
+}
+
+.build-modal p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
+.build-mode-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+  margin-top: 0.25rem;
+}
+
+.build-mode-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  gap: 0.45rem;
+  padding: 1rem;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid var(--border);
+}
+
+.build-mode-card strong {
+  font-size: 1rem;
+  color: #ffffff;
+}
+
+.build-mode-card span {
+  font-size: 0.82rem;
+  font-weight: 400;
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+.build-mode-card:hover:not(:disabled) {
+  transform: translateY(-2px);
+  border-color: var(--accent);
+}
+
+.build-mode-custom {
+  border-color: rgba(129, 140, 248, 0.4);
+  background: rgba(99, 102, 241, 0.14);
+}
+
+.build-mode-custom:hover:not(:disabled) {
+  border-color: #818cf8;
+  background: rgba(99, 102, 241, 0.24);
+}

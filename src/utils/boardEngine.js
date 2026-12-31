@@ -61,9 +61,10 @@ function sampleWikiWeighted(pool, count, rng) {
     return chosen;
 }
 
-export async function fetchMixedBoardCharacters(entries, { boardSize = 24, seed = 1337, signal } = {}) {
-    if (!entries || entries.length === 0) return [];
-
+export async function fetchAllCharacterPools(entries, { signal } = {}) {
+    if (!entries || entries.length === 0) {
+        return { animePools: new Map(), gamePools: new Map() };
+    }
     const animeIds = entries.filter((e) => e.type === "anime").map((e) => e.id);
     const gameIds = entries.filter((e) => e.type === "game").map((e) => e.id);
 
@@ -72,7 +73,41 @@ export async function fetchMixedBoardCharacters(entries, { boardSize = 24, seed 
         fetchGameCharacterPools(gameIds, { signal }),
     ]);
 
+    return { animePools, gamePools };
+}
+
+export async function fetchMixedBoardCharacters(
+    entries,
+    { boardSize = 24, seed = 1337, customPicks = null, signal } = {}
+) {
+    if (!entries || entries.length === 0) return [];
+
+    const { animePools, gamePools } = await fetchAllCharacterPools(entries, { signal });
     const rng = createSeededRng(seed);
+
+    // Custom Board (v3): pick the exact character indices encoded in the code
+    if (Array.isArray(customPicks) && customPicks.length > 0) {
+        const picked = [];
+        const seenIds = new Set();
+
+        for (const group of customPicks) {
+            const rawList =
+                group.type === "game"
+                    ? gamePools.get(group.id) || []
+                    : animePools.get(group.id) || [];
+
+            for (const charIdx of group.indices || []) {
+                const char = rawList[charIdx];
+                if (!char || seenIds.has(char.id)) continue;
+                seenIds.add(char.id);
+                picked.push(char);
+                if (picked.length >= boardSize) break;
+            }
+            if (picked.length >= boardSize) break;
+        }
+
+        return shuffleArray(picked, rng);
+    }
 
     const count = entries.length;
     const baseQuota = Math.floor(boardSize / count);

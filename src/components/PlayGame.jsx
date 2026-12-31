@@ -169,6 +169,7 @@ function PlayGame() {
         fetchMixedBoardCharacters(boardSpec.entries, {
             boardSize: boardSpec.sizeConfig.count,
             seed: boardSpec.seed,
+            customPicks: boardSpec.customPicks,
             signal: controller.signal,
         })
             .then((boardChars) => {

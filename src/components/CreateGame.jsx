@@ -140,6 +140,7 @@ function CreateGame() {
     const [unavailableKeys, setUnavailableKeys] = useState(() => new Set());
     const [code, setCode] = useState("");
     const [copied, setCopied] = useState(false);
+    const [showBuildPrompt, setShowBuildPrompt] = useState(false);
 
     const abortRef = useRef({ anime: null, game: null });
     const searchInputRef = useRef(null);
@@ -316,7 +317,7 @@ function CreateGame() {
         setCopied(false);
     };
 
-    const handleCodeCreation = () => {
+    const handleRandomBoard = () => {
         if (selected.length === 0 || overLimit) return;
         const generated = encodeBoardCode(selected, {
             size: boardSize,
@@ -324,6 +325,13 @@ function CreateGame() {
         });
         setCode(generated);
         setCopied(false);
+        setShowBuildPrompt(false);
+    };
+
+    const handleCustomBoard = () => {
+        if (selected.length === 0 || overLimit) return;
+        setShowBuildPrompt(false);
+        navigate("/custom", { state: { selected, boardSize } });
     };
 
     const handleCopyCode = async () => {
@@ -391,11 +399,7 @@ function CreateGame() {
                         <input
                             ref={searchInputRef}
                             type="text"
-                            placeholder={
-                                isGameTab
-                                    ? "Search video games (e.g. Cyberpunk 2077, Hollow Knight, GTA V)..."
-                                    : "Search anime (e.g. Blue Lock, Vinland Saga, Attack on Titan)..."
-                            }
+                            placeholder={isGameTab ? "Search video games..." : "Search anime..."}
                             value={current.query}
                             onChange={(e) => updateTab(activeTab, { query: e.target.value })}
                             aria-label={isGameTab ? "Search video games" : "Search anime"}
@@ -549,10 +553,10 @@ function CreateGame() {
                     <button
                         type="button"
                         className="primary-btn"
-                        onClick={handleCodeCreation}
+                        onClick={() => setShowBuildPrompt(true)}
                         disabled={selected.length === 0 || overLimit}
                     >
-                        {code ? "Re-roll New Code" : "Generate Code"}
+                        {code ? "Build New Board" : "Create Board"}
                     </button>
 
                     {code && (
@@ -571,6 +575,53 @@ function CreateGame() {
                     )}
                 </div>
             </aside>
+
+            {showBuildPrompt && (
+                <div
+                    className="build-modal-backdrop"
+                    role="dialog"
+                    aria-modal="true"
+                    onClick={() => setShowBuildPrompt(false)}
+                >
+                    <div className="build-modal" onClick={(e) => e.stopPropagation()}>
+                        <h2>Choose Board Mode</h2>
+                        <p>
+                            How do you want to build your {sizeConfig.label.toLowerCase()} (
+                            {sizeConfig.count}-character) board?
+                        </p>
+                        <div className="build-mode-grid">
+                            <button
+                                type="button"
+                                className="build-mode-card"
+                                onClick={handleRandomBoard}
+                            >
+                                <strong>🎲 Random Board</strong>
+                                <span>
+                                    Auto-picks popular characters evenly with a shareable seed code.
+                                </span>
+                            </button>
+                            <button
+                                type="button"
+                                className="build-mode-card build-mode-custom"
+                                onClick={handleCustomBoard}
+                            >
+                                <strong>✨ Custom Board</strong>
+                                <span>
+                                    Browse every character from your picks and hand-choose the exact
+                                    board.
+                                </span>
+                            </button>
+                        </div>
+                        <button
+                            type="button"
+                            className="text-btn"
+                            onClick={() => setShowBuildPrompt(false)}
+                        >
+                            Cancel
+                        </button>
+                    </div>
+                </div>
+            )}
         </div>
     );
 }
