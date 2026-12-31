@@ -147,6 +147,6 @@ export async function fetchMixedBoardCharacters(entries, { boardSize = 24, seed 
         }
     }
 
-    // Shuffle visual grid positions independently per player (exact same character set!)
-    return shuffleArray(picked);
+    // Deterministic initial board layout from the code seed (players can still click Shuffle locally)
+    return shuffleArray(picked, rng);
 }

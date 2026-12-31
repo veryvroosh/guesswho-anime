@@ -156,7 +156,11 @@ async function findCharacterCategories(baseUrl, gameName) {
         );
         const infoPages = Object.values(infoJson?.query?.pages || {})
             .filter((p) => (p.categoryinfo?.pages || 0) >= 3)
-            .sort((a, b) => (b.categoryinfo?.pages || 0) - (a.categoryinfo?.pages || 0));
+            .sort(
+                (a, b) =>
+                    (b.categoryinfo?.pages || 0) - (a.categoryinfo?.pages || 0) ||
+                    a.title.localeCompare(b.title)
+            );
 
         if (infoPages.length > 0) {
             return { categories: [infoPages[0].title], isGameSpecific: true };
@@ -354,7 +358,7 @@ async function fetchWikiCharactersForGame(baseUrl, gameName) {
 
         const top45 = allPages
             .filter((p) => p.title && !/^(list of|category:|characters|npcs?|bosses)/i.test(p.title))
-            .sort((a, b) => (b.length || 0) - (a.length || 0))
+            .sort((a, b) => (b.length || 0) - (a.length || 0) || (a.pageid || 0) - (b.pageid || 0))
             .slice(0, 45);
 
         if (top45.length === 0) return { chars: [], isGameSpecific: false };
