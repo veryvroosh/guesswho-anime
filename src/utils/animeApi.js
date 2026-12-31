@@ -28,7 +28,7 @@ query ($search: String, $page: Int, $perPage: Int) {
 `;
 
 const ANILIST_CHARACTERS_QUERY = `
-query ($ids: [Int]) {
+query ($ids: [Int], $charPage: Int) {
   Page(perPage: 32) {
     media(idMal_in: $ids, type: ANIME) {
       idMal
@@ -36,7 +36,10 @@ query ($ids: [Int]) {
         english
         romaji
       }
-      characters(sort: [FAVOURITES_DESC], perPage: 45) {
+      characters(sort: [FAVOURITES_DESC], page: $charPage, perPage: 25) {
+        pageInfo {
+          hasNextPage
+        }
         edges {
           role
           node {
@@ -345,13 +348,18 @@ export async function searchAnime(query, { page = 1, perPage = 30, signal } = {}
     return { results, hasNextPage };
 }
 
-export async function fetchAnimeCharacterPools(animeIds, { signal } = {}) {
+export async function fetchAnimeCharacterPools(animeIds, { allCharacters = false, signal } = {}) {
     const numericIds = animeIds.map((id) => parseInt(id, 10)).filter((n) => Number.isFinite(n));
     if (numericIds.length === 0) return new Map();
 
-    // Fetch AniList popularity/roles + Shikimori official MAL anime portraits in parallel
-    const [alData, shikiData] = await Promise.all([
-        postGraphQL(ANILIST_URL, ANILIST_CHARACTERS_QUERY, { ids: numericIds }, { signal }),
+    // Fetch page 1 of AniList + Shikimori official MAL anime portraits in parallel
+    const [firstPageData, shikiData] = await Promise.all([
+        postGraphQL(
+            ANILIST_URL,
+            ANILIST_CHARACTERS_QUERY,
+            { ids: numericIds, charPage: 1 },
+            { signal }
+        ),
         postGraphQL(
             SHIKIMORI_URL,
             SHIKIMORI_PORTRAITS_QUERY,
@@ -360,18 +368,52 @@ export async function fetchAnimeCharacterPools(animeIds, { signal } = {}) {
         ).catch(() => null),
     ]);
 
-    const alByMalId = new Map((alData?.Page?.media || []).map((m) => [m.idMal, m]));
+    const edgesByMalId = new Map();
+    const needsMoreIds = [];
+
+    for (const m of firstPageData?.Page?.media || []) {
+        edgesByMalId.set(m.idMal, [...(m.characters?.edges || [])]);
+        if (allCharacters && m.characters?.pageInfo?.hasNextPage) {
+            needsMoreIds.push(m.idMal);
+        }
+    }
+
+    // When building/loading a Custom Board, paginate up to 4 pages (up to 100 chars per anime)
+    if (allCharacters && needsMoreIds.length > 0) {
+        let remainingIds = needsMoreIds;
+        for (let charPage = 2; charPage <= 4 && remainingIds.length > 0; charPage++) {
+            const pageData = await postGraphQL(
+                ANILIST_URL,
+                ANILIST_CHARACTERS_QUERY,
+                { ids: remainingIds, charPage },
+                { signal }
+            );
+            const nextRemaining = [];
+            for (const m of pageData?.Page?.media || []) {
+                const existing = edgesByMalId.get(m.idMal) || [];
+                existing.push(...(m.characters?.edges || []));
+                edgesByMalId.set(m.idMal, existing);
+                if (m.characters?.pageInfo?.hasNextPage) {
+                    nextRemaining.push(m.idMal);
+                }
+            }
+            remainingIds = nextRemaining;
+        }
+    }
+
     const shikiPortraits = buildShikimoriPortraitIndex(shikiData?.animes);
     const result = new Map();
 
     for (const malId of numericIds) {
-        const media = alByMalId.get(malId);
+        const edges = edgesByMalId.get(malId) || [];
         const portraitIdx = shikiPortraits.get(malId);
+        const seenCharIds = new Set();
 
-        const rawChars = (media?.characters?.edges || [])
+        const rawChars = edges
             .map((edge) => {
                 const node = edge?.node;
-                if (!node) return null;
+                if (!node || seenCharIds.has(node.id)) return null;
+                seenCharIds.add(node.id);
                 const { img, fallbackImg } = resolveOfficialPortrait(node, portraitIdx);
                 return {
                     id: `anime-${node.id}`,

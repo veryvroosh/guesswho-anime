@@ -356,24 +356,34 @@ async function fetchWikiCharactersForGame(baseUrl, gameName) {
         const allPages = [...pageMap.values()];
         if (allPages.length === 0) return { chars: [], isGameSpecific: false };
 
-        const top45 = allPages
+        const topCandidates = allPages
             .filter((p) => p.title && !/^(list of|category:|characters|npcs?|bosses)/i.test(p.title))
             .sort((a, b) => (b.length || 0) - (a.length || 0) || (a.pageid || 0) - (b.pageid || 0))
-            .slice(0, 45);
+            .slice(0, 120);
 
-        if (top45.length === 0) return { chars: [], isGameSpecific: false };
+        if (topCandidates.length === 0) return { chars: [], isGameSpecific: false };
 
-        // 3. Fetch portraits + templates for the top 45 most prominent pages in ONE request
-        const pageIds = top45.map((p) => p.pageid).join("|");
-        const detailJson = await fetchMediaWikiJson(
-            `${baseUrl}/api.php?action=query&pageids=${pageIds}&prop=pageimages|templates&piprop=thumbnail|original&pithumbsize=450&tllimit=500&format=json`
-        );
-        const detailPages = detailJson?.query?.pages || {};
+        // 3. Fetch portraits + templates in parallel batches of 50 (MediaWiki limit per call)
+        const detailPages = {};
+        const batches = [];
+        for (let i = 0; i < topCandidates.length; i += 50) {
+            const slice = topCandidates.slice(i, i + 50);
+            const pageIds = slice.map((p) => p.pageid).join("|");
+            batches.push(
+                fetchMediaWikiJson(
+                    `${baseUrl}/api.php?action=query&pageids=${pageIds}&prop=pageimages|templates&piprop=thumbnail|original&pithumbsize=450&tllimit=500&format=json`
+                )
+            );
+        }
+        const batchResults = await Promise.all(batches);
+        for (const bj of batchResults) {
+            Object.assign(detailPages, bj?.query?.pages || {});
+        }
 
         const isCharTemplate = (t) =>
             /infobox|character|npc|charbox|boss|person|playable|companion/i.test(t || "");
 
-        const enriched = top45
+        const enriched = topCandidates
             .map((p) => {
                 const dp = detailPages[p.pageid];
                 const img = dp?.thumbnail?.source || dp?.original?.source || "";

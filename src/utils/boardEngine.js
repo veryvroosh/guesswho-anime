@@ -61,7 +61,7 @@ function sampleWikiWeighted(pool, count, rng) {
     return chosen;
 }
 
-export async function fetchAllCharacterPools(entries, { signal } = {}) {
+export async function fetchAllCharacterPools(entries, { allCharacters = false, signal } = {}) {
     if (!entries || entries.length === 0) {
         return { animePools: new Map(), gamePools: new Map() };
     }
@@ -69,7 +69,7 @@ export async function fetchAllCharacterPools(entries, { signal } = {}) {
     const gameIds = entries.filter((e) => e.type === "game").map((e) => e.id);
 
     const [animePools, gamePools] = await Promise.all([
-        fetchAnimeCharacterPools(animeIds, { signal }),
+        fetchAnimeCharacterPools(animeIds, { allCharacters, signal }),
         fetchGameCharacterPools(gameIds, { signal }),
     ]);
 
@@ -82,11 +82,15 @@ export async function fetchMixedBoardCharacters(
 ) {
     if (!entries || entries.length === 0) return [];
 
-    const { animePools, gamePools } = await fetchAllCharacterPools(entries, { signal });
+    const isCustom = Array.isArray(customPicks) && customPicks.length > 0;
+    const { animePools, gamePools } = await fetchAllCharacterPools(entries, {
+        allCharacters: isCustom,
+        signal,
+    });
     const rng = createSeededRng(seed);
 
-    // Custom Board (v3): pick the exact character indices encoded in the code
-    if (Array.isArray(customPicks) && customPicks.length > 0) {
+    // Custom Board (v3/v4): pick the exact character indices encoded in the code
+    if (isCustom) {
         const picked = [];
         const seenIds = new Set();
 

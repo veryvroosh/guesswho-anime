@@ -3,23 +3,26 @@ import { Link } from "react-router";
 function Home() {
     return (
         <div id="homepage">
-            <div className="home-hero">
-                <div className="home-eyebrow">ANIME &amp; GAMES EDITION</div>
-                <h1 className="home-title">
-                    Guess Who<span>?</span>
-                </h1>
-                <p className="home-subtitle">
-                    Mix anime and video games into one custom board, share a code, and outguess your friend.
-                </p>
-                <div className="home-actions">
-                    <Link to="/create" className="home-cta primary-btn">
-                        Create Game
-                    </Link>
-                    <Link to="/play" className="home-cta secondary-cta">
-                        Play With Code
-                    </Link>
+            <div className="home-band-top" aria-hidden="true" />
+
+            <main className="home-stage">
+                <Link to="/create" className="home-side-btn home-btn-create">
+                    Create Game
+                </Link>
+
+                <div className="home-center">
+                    <h1 className="home-title">
+                        Guess Who?<span className="title-star">*</span>
+                    </h1>
+                    <p className="home-footnote">*anime &amp; video games edition</p>
                 </div>
-            </div>
+
+                <Link to="/play" className="home-side-btn home-btn-play">
+                    Play
+                </Link>
+            </main>
+
+            <div className="home-band-bottom" aria-hidden="true" />
         </div>
     );
 }

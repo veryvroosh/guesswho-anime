@@ -367,7 +367,7 @@ function CreateGame() {
         <div id="createpage">
             <header id="create-header">
                 <Link to="/" className="brand-link">
-                    Guess Who? <span>Anime &amp; Games</span>
+                    Guess Who?<span className="title-star">*</span>
                 </Link>
 
                 <div className="unified-search-group">
@@ -525,7 +525,7 @@ function CreateGame() {
                             onClick={handleQuickTestPreset}
                             title="Add Blue Lock, Vinland Saga, Attack on Titan, and Cyberpunk: Edgerunners 2"
                         >
-                            ⚡ Quick Test
+                            Quick Test
                         </button>
                         {selected.length > 0 && (
                             <button type="button" className="text-btn" onClick={handleClearAll}>
@@ -589,32 +589,23 @@ function CreateGame() {
                     onClick={() => setShowBuildPrompt(false)}
                 >
                     <div className="build-modal" onClick={(e) => e.stopPropagation()}>
-                        <h2>Choose Board Mode</h2>
-                        <p>
-                            How do you want to build your {sizeConfig.label.toLowerCase()} (
-                            {sizeConfig.count}-character) board?
-                        </p>
+                        <h2>Board Mode</h2>
                         <div className="build-mode-grid">
                             <button
                                 type="button"
-                                className="build-mode-card"
+                                className="build-mode-card build-mode-random"
                                 onClick={handleRandomBoard}
                             >
-                                <strong>🎲 Random Board</strong>
-                                <span>
-                                    Auto-picks popular characters evenly with a shareable seed code.
-                                </span>
+                                <strong>Random</strong>
+                                <span>Auto-pick from your list</span>
                             </button>
                             <button
                                 type="button"
                                 className="build-mode-card build-mode-custom"
                                 onClick={handleCustomBoard}
                             >
-                                <strong>✨ Custom Board</strong>
-                                <span>
-                                    Browse every character from your picks and hand-choose the exact
-                                    board.
-                                </span>
+                                <strong>Custom</strong>
+                                <span>Pick every character yourself</span>
                             </button>
                         </div>
                         <button

@@ -98,7 +98,7 @@ function CustomBoard() {
         setLoading(true);
         setError("");
 
-        fetchAllCharacterPools(selected, { signal: controller.signal })
+        fetchAllCharacterPools(selected, { allCharacters: true, signal: controller.signal })
             .then(({ animePools, gamePools }) => {
                 if (controller.signal.aborted) return;
                 const map = new Map();
@@ -297,17 +297,16 @@ function CustomBoard() {
                         ← Back
                     </Link>
                     <Link to="/" className="brand-link">
-                        Custom <span>Board</span>
+                        Guess Who?<span className="title-star">*</span>
                     </Link>
                 </div>
 
-                <div className="custom-progress-pill">
-                    <span>
-                        Picked: <strong>{totalPicked}</strong> / {sizeConfig.count}
+                <div className="custom-progress-text">
+                    <span className="custom-progress-fraction">
+                        <strong>{totalPicked}</strong>/{sizeConfig.count}
                     </span>
-                    <span className="pill-sep">•</span>
                     <span className={isFull ? "spots-done" : "spots-left"}>
-                        {isFull ? "Board Ready!" : `${spotsRemaining} spots remaining`}
+                        {isFull ? "ready" : `${spotsRemaining} left`}
                     </span>
                 </div>
 
@@ -379,9 +378,10 @@ function CustomBoard() {
                         <div className="custom-toolbar">
                             <div className="custom-toolbar-info">
                                 <h2>{activeItem?.title}</h2>
-                                <span className="rec-badge">
-                                    Recommended: <strong>{activeRec}</strong> • Picked:{" "}
-                                    <strong>{activeSet.size}</strong>
+                                <span
+                                    className={`rec-inline ${activeSet.size >= activeRec && activeRec > 0 ? "is-met" : ""}`}
+                                >
+                                    {activeSet.size} / {activeRec} recommended
                                 </span>
                             </div>
                             <input
@@ -427,15 +427,16 @@ function CustomBoard() {
             {generatedCode && (
                 <div className="custom-modal-backdrop" role="dialog" aria-modal="true">
                     <div className="custom-modal">
-                        <h2>Custom Board Code Ready!</h2>
-                        <p>
-                            All {sizeConfig.count} hand-picked characters and board size (
-                            {sizeConfig.label}) are locked into this code.
-                        </p>
+                        <h2>Board Ready</h2>
+                        <p>Share code to start playing.</p>
                         <code className="custom-code-box">{generatedCode}</code>
                         <div className="custom-modal-actions">
-                            <button type="button" onClick={() => handleCopy("link")}>
-                                {copiedWhat === "link" ? "Link Copied!" : "Copy Invite Link"}
+                            <button
+                                type="button"
+                                className="yellow-btn"
+                                onClick={() => handleCopy("link")}
+                            >
+                                {copiedWhat === "link" ? "Link Copied!" : "Copy Link"}
                             </button>
                             <button type="button" onClick={() => handleCopy("code")}>
                                 {copiedWhat === "code" ? "Copied!" : "Copy Code"}
