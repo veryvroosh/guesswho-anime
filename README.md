@@ -1,16 +1,50 @@
-# React + Vite
+# Guess Who? — Anime Edition
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+An anime-themed **Guess Who** board game built with React, Vite, and the [Jikan (MyAnimeList) API](https://jikan.moe/). Pick any combination of anime to generate a 24-character board from their most popular characters, then share the short board code with a friend so both players get the exact same character pool.
 
-Currently, two official plugins are available:
+**Repository:** https://github.com/veryvroosh/guesswho-anime
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+## Features
 
-## React Compiler
+- **Multi-anime board builder**: Search anime via Jikan API v4 and select up to 24 shows for a single board.
+- **Shareable board codes**: Selected MyAnimeList IDs are encoded into a compact base-62 code (e.g. `k-4i6-13n`) with one-click copy and direct play.
+- **Interactive Guess Who board**:
+  - Click any character card to eliminate or restore them.
+  - Automatic secret character assignment with **Hide/Show** and **Reroll** controls.
+  - **Shuffle**, **Reset Board**, and live remaining-character counter.
+- **Rate-limit & duplicate safe**: Spaces Jikan character requests to avoid `429` errors, deduplicates characters across related series, and distributes all 24 slots evenly even when the number of anime doesn't divide 24.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## How to Play
 
-## Expanding the ESLint configuration
+1. Open **Create Game**, search for anime titles, and add the ones you want.
+2. Click **Generate Code**, copy the code, and send it to your friend.
+3. Click **Play Board** (and have your friend open **Play With Code** and paste the code).
+4. Each player gets a random secret character from the same 24-character board. Take turns asking yes/no questions and click cards to eliminate characters until someone guesses right!
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+## Run Locally
+
+Requires [Node.js](https://nodejs.org/) (LTS recommended).
+
+```bash
+git clone https://github.com/veryvroosh/guesswho-anime.git
+cd guesswho-anime
+npm install
+npm run dev
+```
+
+*(On Windows PowerShell, if `npm` scripts are blocked by execution policy, use `npm.cmd install` and `npm.cmd run dev`.)*
+
+Then open the local URL printed by Vite (usually `http://localhost:5173`).
+
+## Scripts
+
+- `npm run dev` — Start the Vite dev server
+- `npm run build` — Build for production into `dist/`
+- `npm run preview` — Preview the production build
+- `npm run lint` — Run ESLint
+
+## Tech Stack
+
+- React 19 + React Router 7
+- Vite 7
+- [Jikan API v4](https://docs.api.jikan.moe/) (unofficial MyAnimeList REST API)

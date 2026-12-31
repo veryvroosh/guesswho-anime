@@ -1,67 +1,244 @@
 #createpage {
   display: grid;
-  grid-template-rows: max-content 1fr;
-  grid-template-columns: 3fr 1fr;
-  height: 100vh;
+  grid-template-rows: auto 1fr;
+  grid-template-columns: 1fr 340px;
+  min-height: 100vh;
 }
 
 #create-header {
   grid-column: 1 / -1;
-  background-color: cornflowerblue;
-  height: 100px;
+  background-color: var(--surface-header);
+  border-bottom: 1px solid var(--border);
+  padding: 1rem 2rem;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 0 3rem;
+  gap: 1.25rem;
+  flex-wrap: wrap;
+}
+
+.search-form {
+  display: flex;
+  flex: 1;
+  max-width: 520px;
+  gap: 0.5rem;
+}
+
+.search-form input {
+  flex: 1;
+  min-width: 180px;
+}
+
+#search-results-section {
+  grid-row: 2;
+  grid-column: 1;
+  padding: 1.5rem 2rem;
+  overflow-y: auto;
 }
 
 #search-results {
-  grid-row: 2;
-  grid-column: 1;
   display: grid;
   gap: 1rem;
-  grid-template-columns: 1fr 1fr 1fr;
-}
-
-#selected-animes {
-  grid-row: 2;
-  grid-column: 2;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  align-items: center;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
 }
 
 .anime-card {
   display: flex;
   flex-direction: column;
-  padding: 1rem;
-  align-items: center;
-  border: solid black 2px;
-  border-radius: 10px;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.9rem;
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  transition: border-color 0.15s ease, transform 0.15s ease;
 }
 
-.anime-card img {
-  height: 200px;
-  width: auto;
+.anime-card:hover {
+  border-color: var(--accent);
+}
+
+.anime-card.is-selected {
+  border-color: var(--success);
+  background-color: rgba(34, 197, 94, 0.08);
 }
 
 .anime-name-img {
   display: flex;
-  width: 100%;
   align-items: center;
-  text-align: center;
-  justify-content: space-between;
+  gap: 0.85rem;
 }
 
-.anime-name-img div {
+.anime-card img {
+  height: 120px;
+  width: 85px;
+  object-fit: cover;
+  border-radius: 8px;
+  flex-shrink: 0;
+}
+
+.img-fallback {
+  height: 120px;
+  width: 85px;
+  border-radius: 8px;
+  background: var(--bg);
   display: flex;
-  justify-content: center;
   align-items: center;
-  width: 100%;
+  justify-content: center;
+  font-size: 0.75rem;
+  color: var(--muted);
+  flex-shrink: 0;
+}
+
+.anime-title {
+  font-size: 0.98rem;
+  font-weight: 600;
+  line-height: 1.3;
+  word-break: break-word;
 }
 
 .anime-card button {
   width: 100%;
-  height: 1.75rem;
+}
+
+#selected-animes {
+  grid-row: 2;
+  grid-column: 2;
+  background-color: var(--surface);
+  border-left: 1px solid var(--border);
+  padding: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.selected-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.selected-header h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+#selected-div {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  overflow-y: auto;
+}
+
+.selected-card {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.65rem;
+  background-color: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 0.9rem;
+}
+
+.selected-card-info {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 0;
+}
+
+.selected-card-info img {
+  width: 32px;
+  height: 44px;
+  object-fit: cover;
+  border-radius: 4px;
+  flex-shrink: 0;
+}
+
+.selected-card-info span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.remove-btn {
+  padding: 0.15rem 0.5rem;
+  font-size: 1.1rem;
+  line-height: 1;
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--muted);
+}
+
+.remove-btn:hover {
+  color: #f87171;
+  border-color: rgba(248, 113, 113, 0.4);
+  background: rgba(248, 113, 113, 0.1);
+}
+
+#create-code-div {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--border);
+}
+
+.code-output-box {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 0.85rem;
+  background-color: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.code-label {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.code-value {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #93c5fd;
+  word-break: break-all;
+  user-select: all;
+}
+
+.code-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+
+.empty-state {
+  text-align: center;
+  color: var(--muted);
+  padding: 4rem 1rem;
+  font-size: 1.05rem;
+}
+
+@media (max-width: 860px) {
+  #createpage {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto auto 1fr;
+  }
+
+  #selected-animes {
+    grid-row: 2;
+    grid-column: 1;
+    border-left: none;
+    border-bottom: 1px solid var(--border);
+  }
+
+  #search-results-section {
+    grid-row: 3;
+    grid-column: 1;
+  }
 }
