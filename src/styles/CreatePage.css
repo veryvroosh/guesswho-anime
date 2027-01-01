@@ -13,12 +13,12 @@
   content: "";
   position: fixed;
   inset: -24px;
-  background-image: url("../imgs/tel-aviv official.png");
+  background-image: url("../imgs/mountain3.png");
   background-size: cover;
   background-position: center bottom;
   transform-origin: center bottom;
-  transform: scale(1.55);
-  filter: blur(3px);
+  /* transform: scale(1.55); */
+  filter: blur(8px);
   z-index: -2;
   pointer-events: none;
 }
@@ -41,6 +41,18 @@
   justify-content: space-between;
   align-items: center;
   gap: 1.25rem;
+}
+
+.create-header-right {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  flex-shrink: 0;
+}
+
+.font-cycle-btn {
+  font-size: 0.84rem;
+  background-color: var(--bg);
 }
 
 .unified-search-group {

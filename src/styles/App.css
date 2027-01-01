@@ -176,15 +176,46 @@ button:disabled {
   background: var(--bg-deep);
 }
 
-/* Main Menu — subtle parchment/wanted-poster vibe, centered title, side buttons, zero stripes */
+/* Main Menu — subtle warm parchment gradient, centered title, side buttons, clean footer */
 #homepage {
+  position: relative;
   min-height: 100vh;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
   padding: 2rem;
   background:
-    radial-gradient(ellipse at center, #f6efe2 0%, var(--bg) 68%, #e2d4bc 100%);
+    radial-gradient(circle at 50% 35%, rgba(255, 252, 245, 0.85) 0%, transparent 58%),
+    linear-gradient(160deg, #f6efe2 0%, #ede2ce 52%, #dfd0b6 100%);
+}
+
+.home-footer {
+  position: absolute;
+  bottom: 1.35rem;
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.84rem;
+  font-weight: 500;
+  color: var(--brown-muted);
+}
+
+.home-footer a {
+  color: var(--brown);
+  font-weight: 700;
+  border-bottom: 1px solid rgba(74, 53, 37, 0.35);
+}
+
+.home-footer a:hover {
+  color: var(--ink);
+  border-bottom-color: var(--ink);
+}
+
+.footer-sep {
+  opacity: 0.5;
 }
 
 .home-stage {

@@ -10,6 +10,7 @@ import {
 } from "../utils/boardCode.js";
 import { searchAnime } from "../utils/animeApi.js";
 import { checkGameHasCharacters, checkIgdbStatus, searchGames } from "../utils/gameApi.js";
+import { cycleFont, FONT_OPTIONS, getSavedFontKey } from "../utils/fonts.js";
 
 const SIZE_LIST = [BOARD_SIZES.small, BOARD_SIZES.medium, BOARD_SIZES.large];
 
@@ -130,6 +131,7 @@ function CreateGame() {
     const [code, setCode] = useState("");
     const [copiedWhat, setCopiedWhat] = useState(""); // "link" | "code" | ""
     const [showBuildPrompt, setShowBuildPrompt] = useState(false);
+    const [fontKey, setFontKey] = useState(() => getSavedFontKey());
 
     const abortRef = useRef({ anime: null, game: null });
     const searchInputRef = useRef(null);
@@ -349,6 +351,14 @@ function CreateGame() {
         navigate(`/play?code=${encodeURIComponent(boardCode)}`);
     };
 
+    const handleCycleFont = () => {
+        const next = cycleFont(fontKey);
+        setFontKey(next.key);
+    };
+
+    const activeFontLabel =
+        FONT_OPTIONS.find((f) => f.key === fontKey)?.label || FONT_OPTIONS[0].label;
+
     const isGameTab = activeTab === "game";
 
     return (
@@ -404,9 +414,19 @@ function CreateGame() {
                     </form>
                 </div>
 
-                <Link to="/play" className="nav-btn">
-                    Play Board
-                </Link>
+                <div className="create-header-right">
+                    <button
+                        type="button"
+                        className="font-cycle-btn"
+                        onClick={handleCycleFont}
+                        title="Switch site font"
+                    >
+                        Font: {activeFontLabel}
+                    </button>
+                    <Link to="/play" className="nav-btn">
+                        Play Board
+                    </Link>
+                </div>
             </header>
 
             <main id="search-results-section">

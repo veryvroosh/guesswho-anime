@@ -19,6 +19,18 @@ function Home() {
                     Play
                 </Link>
             </main>
+
+            <footer className="home-footer">
+                <span>made by vroosh</span>
+                <span className="footer-sep">·</span>
+                <a
+                    href="https://github.com/veryvroosh/guesswho-anime"
+                    target="_blank"
+                    rel="noreferrer"
+                >
+                    GitHub
+                </a>
+            </footer>
         </div>
     );
 }

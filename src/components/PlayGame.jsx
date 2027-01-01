@@ -9,6 +9,7 @@ import {
 } from "../utils/boardCode.js";
 import { shuffleArray } from "../utils/animeApi.js";
 import { fetchMixedBoardCharacters } from "../utils/boardEngine.js";
+import { playCardFlipSfx } from "../utils/sfx.js";
 
 // Crisp inline SVG icons for the play toolbar
 function Icon({ name }) {
@@ -84,6 +85,22 @@ function Icon({ name }) {
                     <path d="M3 11V9a4 4 0 0 1 4-4h14" />
                     <polyline points="7 23 3 19 7 15" />
                     <path d="M21 13v2a4 4 0 0 1-4 4H3" />
+                </svg>
+            );
+        case "volumeOn":
+            return (
+                <svg {...props}>
+                    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+                    <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+                    <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+                </svg>
+            );
+        case "volumeOff":
+            return (
+                <svg {...props}>
+                    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+                    <line x1="23" y1="9" x2="17" y2="15" />
+                    <line x1="17" y1="9" x2="23" y2="15" />
                 </svg>
             );
         default:
@@ -208,6 +225,8 @@ function PlayGame() {
     const [fetchError, setFetchError] = useState("");
     const [copiedWhat, setCopiedWhat] = useState("");
     const [reloadTick, setReloadTick] = useState(0);
+    const [muted, setMuted] = useState(false);
+    const [damageTick, setDamageTick] = useState(0);
 
     const ongoing = boardSpec !== null;
     const sizeConfig = boardSpec?.sizeConfig || BOARD_SIZES.medium;
@@ -286,9 +305,18 @@ function PlayGame() {
             setSecretChar(char);
             setHideSecret(false);
             setPickMode("done");
+            if (!muted) playCardFlipSfx("up");
             return;
         }
         if (pickMode !== "done") return;
+
+        const isRestoring = eliminatedIds.has(char.id);
+        if (!muted) {
+            playCardFlipSfx(isRestoring ? "up" : "down");
+        }
+        if (!isRestoring) {
+            setDamageTick((t) => t + 1);
+        }
 
         setEliminatedIds((prev) => {
             const next = new Set(prev);
@@ -331,32 +359,44 @@ function PlayGame() {
 
     const remainingCount = chars.length - eliminatedIds.size;
     const remainingPct = chars.length > 0 ? (remainingCount / chars.length) * 100 : 0;
+    const isLowHealth = chars.length > 0 && remainingPct <= 30;
+    const isCriticalHealth = chars.length > 0 && remainingPct <= 15;
 
     return (
         <div id="playpage">
             <header id="play-header">
-                <Link to="/" className="brand-link">
-                    Guess Who?<span className="title-star">*</span>
-                </Link>
+                <div className="play-header-left">
+                    <Link to="/" className="brand-link">
+                        Guess Who?<span className="title-star">*</span>
+                    </Link>
+                </div>
 
-                {ongoing && !loading && !activeError && chars.length > 0 && (
-                    <div className="remaining-meter" aria-label={`${remainingCount} of ${chars.length} remaining`}>
-                        <div className="remaining-numbers">
-                            <strong>{remainingCount}</strong>
-                            <span>/ {chars.length}</span>
+                <div className="play-header-center">
+                    {ongoing && !loading && !activeError && chars.length > 0 && (
+                        <div
+                            key={damageTick}
+                            className={`remaining-meter ${damageTick > 0 ? "is-damaged" : ""} ${isLowHealth ? "is-low" : ""} ${isCriticalHealth ? "is-critical" : ""}`}
+                            aria-label={`${remainingCount} of ${chars.length} remaining`}
+                        >
+                            <div className="remaining-numbers">
+                                <strong>{remainingCount}</strong>
+                                <span>/ {chars.length}</span>
+                            </div>
+                            <div className="remaining-bar-track">
+                                <div
+                                    className="remaining-bar-fill"
+                                    style={{ width: `${remainingPct}%` }}
+                                />
+                            </div>
                         </div>
-                        <div className="remaining-bar-track">
-                            <div
-                                className="remaining-bar-fill"
-                                style={{ width: `${remainingPct}%` }}
-                            />
-                        </div>
-                    </div>
-                )}
+                    )}
+                </div>
 
-                <Link to="/create" className="nav-btn">
-                    New Game
-                </Link>
+                <div className="play-header-right">
+                    <Link to="/create" className="nav-btn">
+                        New Game
+                    </Link>
+                </div>
             </header>
 
             <main id="playpage-main">
@@ -486,6 +526,15 @@ function PlayGame() {
                                     onClick={handleResetBoard}
                                 >
                                     <Icon name="reset" />
+                                </button>
+                                <button
+                                    type="button"
+                                    className="icon-btn"
+                                    data-tooltip={muted ? "Unmute SFX" : "Mute SFX"}
+                                    aria-label={muted ? "Unmute SFX" : "Mute SFX"}
+                                    onClick={() => setMuted((m) => !m)}
+                                >
+                                    <Icon name={muted ? "volumeOff" : "volumeOn"} />
                                 </button>
                             </div>
                         </div>
