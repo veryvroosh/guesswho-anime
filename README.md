@@ -1,35 +1,22 @@
-# Guess Who? — Anime & Games Edition
+# Guess Who?*
 
-A multiplayer **Guess Who** board generator built with React & Vite. Mix **anime** (AniList + Shikimori official anime portraits) and **video games** (IGDB + built-in official live rosters) into a single board, share one seeded code, and play with a friend on the exact same character pool.
+A web-based **Guess Who** game where you can mix characters from **Anime**, **Video Games**, **Cartoons**, and **TV Shows** onto a single board and play with a friend using one shareable code or invite link.
 
-**Repository:** https://github.com/veryvroosh/guesswho-anime
+**Play live:** https://guesswho-anime.vercel.app/
 
-## Features
+## What It Does
 
-- **Mix Anime & Video Games**: Dual search bars on `/create` with TickTick-style `Anime` and `Game` tags in your selected list.
-- **Board sizes**: Small (`4×4`, 16), Medium (`6×4`, 24), and Large (`8×4`, 32) — auto-fitted to a single PC screen without scrolling.
-- **Seeded reproducible codes**: `GW-...` Crockford Base32 codes embed board size, a 16-bit seed, mixed Anime/Game IDs, and a typo checksum so both players get the exact same character pool.
-- **Smart character sampling**: Adaptive relative popularity pool + square-root weighted seeded sampling for anime, and seeded roster sampling for video games.
-- **Official character portraits**: Uses Shikimori/MAL official anime portraits for anime, official live APIs for **VALORANT**, **League of Legends**, and **Overwatch 2** (zero keys needed), plus **IGDB** for 250,000+ other video games.
-- **Interactive Guess Who play**: Start-of-game pick/random secret character prompt, highlighted `★ YOUR PICK` card (auto-hidden when toggled to **Hide**), click-to-eliminate cards, shuffle, and reset flips.
+- **Mix any combination of media**: Search across **Anime**, **Video Games**, **Cartoons**, and **TV Shows** and combine them into one board.
+- **Random or Custom boards**:
+  - **Random**: Automatically picks a balanced, popularity-weighted mix of characters across your chosen titles.
+  - **Custom**: Browse every available character from each title and hand-pick the exact board yourself.
+- **Three board sizes**: Small (`4×4`), Medium (`6×4`), and Large (`8×4`).
+- **Shareable codes & invite links**: Every board generates a compact `GW.` code (and direct invite link) that locks in the board size and exact character lineup so both players get the exact same board.
+- **Interactive play**: Pick your secret character (manually or randomly), flip cards in 3D to eliminate them with sound effects, shuffle your layout, track remaining characters, and reset flips for quick rematches.
 
-## Run Locally
+## How to Play
 
-Requires [Node.js](https://nodejs.org/) (LTS recommended).
-
-```bash
-git clone https://github.com/veryvroosh/guesswho-anime.git
-cd guesswho-anime
-npm install
-npm run dev
-```
-
-*(On Windows PowerShell, use `npm.cmd install` and `npm.cmd run dev` if script execution policy blocks `npm`.)*
-
-### Optional: Enable All 250,000+ Video Games (IGDB)
-
-**VALORANT**, **League of Legends**, and **Overwatch 2** work immediately with zero setup. To search any video game via IGDB:
-
-1. Create a free app at https://dev.twitch.tv/console/apps (requires a free Twitch account with 2FA).
-2. Copy `.env.example` to `.env.local` and paste your `IGDB_CLIENT_ID` and `IGDB_CLIENT_SECRET`.
-3. Restart `npm.cmd run dev`.
+1. Open **[Guess Who?*](https://guesswho-anime.vercel.app/)** and click **Create Game**.
+2. Search and add any anime, games, cartoons, or shows, pick a board size, and choose **Random** or **Custom**.
+3. Copy the **invite link** or **board code** and send it to your friend.
+4. Both players pick their secret character and take turns asking yes/no questions while flipping cards down until someone guesses right.
