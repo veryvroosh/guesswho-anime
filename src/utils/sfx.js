@@ -7,7 +7,7 @@ export function playCardFlipSfx() {
     if (typeof Audio === "undefined") return;
     try {
         const audio = new Audio(bookCloseUrl);
-        audio.volume = 0.28;
+        audio.volume = 0.1;
         audio.play().catch(() => {});
     } catch {
         // Ignore audio playback restrictions

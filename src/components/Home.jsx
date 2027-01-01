@@ -12,7 +12,7 @@ function Home() {
                     <h1 className="home-title">
                         Guess Who?<span className="title-star">*</span>
                     </h1>
-                    <p className="home-footnote">*anime &amp; video games edition</p>
+                    <p className="home-footnote">anime &amp; games edition</p>
                 </div>
 
                 <Link to="/play" className="home-side-btn home-btn-play">

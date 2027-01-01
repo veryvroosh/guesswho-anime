@@ -394,18 +394,6 @@
   font-size: 1rem;
 }
 
-.selected-header-actions {
-  display: flex;
-  align-items: center;
-  gap: 0.35rem;
-}
-
-.preset-btn {
-  padding: 0.25rem 0.58rem;
-  font-size: 0.76rem;
-  background-color: var(--bg);
-}
-
 #selected-div {
   flex: 1;
   min-height: 0;
