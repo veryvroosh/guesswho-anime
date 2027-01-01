@@ -475,11 +475,12 @@ export function createIgdbHandler({ clientId = "", clientSecret = "" } = {}) {
         res.end(JSON.stringify(payload));
     }
 
-    return async function handleIgdbRequest(req, res) {
-        const url = new URL(req.url, "http://localhost");
+    return async function handleIgdbRequest(req, res, routeOverride = null) {
+        const url = new URL(req.url || "/", "http://localhost");
+        const pathname = routeOverride ? `/api/igdb/${routeOverride}` : url.pathname;
 
         try {
-            if (url.pathname === "/api/igdb/status") {
+            if (pathname === "/api/igdb/status") {
                 return sendJson(res, 200, {
                     configured: Boolean(clientId && clientSecret),
                 });
@@ -493,7 +494,7 @@ export function createIgdbHandler({ clientId = "", clientSecret = "" } = {}) {
                 });
             }
 
-            if (url.pathname === "/api/igdb/search") {
+            if (pathname === "/api/igdb/search") {
                 const q = (url.searchParams.get("q") || "").trim().replace(/"/g, '\\"');
                 const page = Math.max(1, parseInt(url.searchParams.get("page") || "1", 10) || 1);
                 const pageSize = 30;
@@ -527,7 +528,7 @@ export function createIgdbHandler({ clientId = "", clientSecret = "" } = {}) {
                 return sendJson(res, 200, { games, hasNextPage });
             }
 
-            if (url.pathname === "/api/igdb/characters") {
+            if (pathname === "/api/igdb/characters") {
                 const rawIds = (url.searchParams.get("ids") || "")
                     .split(",")
                     .map((s) => parseInt(s, 10))

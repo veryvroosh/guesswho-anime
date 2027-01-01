@@ -7,5 +7,5 @@ const handleIgdb = createIgdbHandler({
 });
 
 export default async function handler(req, res) {
-    return handleIgdb(req, res);
+    return handleIgdb(req, res, "characters");
 }
