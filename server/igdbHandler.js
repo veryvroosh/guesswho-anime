@@ -414,6 +414,8 @@ async function fetchWikiCharactersForGame(baseUrl, gameName) {
     }
 }
 
+export { buildWikiSlugs, fetchWikiCharactersForGame };
+
 export function createIgdbHandler({ clientId = "", clientSecret = "" } = {}) {
     let cachedToken = null;
     let tokenExpiresAt = 0;

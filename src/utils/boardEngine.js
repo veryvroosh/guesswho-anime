@@ -6,6 +6,7 @@ import {
     weightedSampleWithoutReplacement,
 } from "./animeApi.js";
 import { fetchGameCharacterPools } from "./gameApi.js";
+import { fetchTvCharacterPools } from "./tvApi.js";
 
 /**
  * Unified seeded board builder for mixed Anime + Video Game boards.
@@ -63,17 +64,29 @@ function sampleWikiWeighted(pool, count, rng) {
 
 export async function fetchAllCharacterPools(entries, { allCharacters = false, signal } = {}) {
     if (!entries || entries.length === 0) {
-        return { animePools: new Map(), gamePools: new Map() };
+        return { animePools: new Map(), gamePools: new Map(), tvPools: new Map() };
     }
     const animeIds = entries.filter((e) => e.type === "anime").map((e) => e.id);
     const gameIds = entries.filter((e) => e.type === "game").map((e) => e.id);
+    const tvIds = entries
+        .filter((e) => e.type === "cartoon" || e.type === "show")
+        .map((e) => e.id);
 
-    const [animePools, gamePools] = await Promise.all([
+    const [animePools, gamePools, tvPools] = await Promise.all([
         fetchAnimeCharacterPools(animeIds, { allCharacters, signal }),
         fetchGameCharacterPools(gameIds, { signal }),
+        fetchTvCharacterPools(tvIds, { signal }),
     ]);
 
-    return { animePools, gamePools };
+    return { animePools, gamePools, tvPools };
+}
+
+function getPoolForEntry(entry, pools) {
+    if (entry.type === "game") return pools.gamePools.get(entry.id) || [];
+    if (entry.type === "cartoon" || entry.type === "show") {
+        return pools.tvPools.get(entry.id) || [];
+    }
+    return pools.animePools.get(entry.id) || [];
 }
 
 export async function fetchMixedBoardCharacters(
@@ -83,22 +96,19 @@ export async function fetchMixedBoardCharacters(
     if (!entries || entries.length === 0) return [];
 
     const isCustom = Array.isArray(customPicks) && customPicks.length > 0;
-    const { animePools, gamePools } = await fetchAllCharacterPools(entries, {
+    const pools = await fetchAllCharacterPools(entries, {
         allCharacters: isCustom,
         signal,
     });
     const rng = createSeededRng(seed);
 
-    // Custom Board (v3/v4): pick the exact character indices encoded in the code
+    // Custom Board (v3/v4/v5): pick the exact character indices encoded in the code
     if (isCustom) {
         const picked = [];
         const seenIds = new Set();
 
         for (const group of customPicks) {
-            const rawList =
-                group.type === "game"
-                    ? gamePools.get(group.id) || []
-                    : animePools.get(group.id) || [];
+            const rawList = getPoolForEntry(group, pools);
 
             for (const charIdx of group.indices || []) {
                 const char = rawList[charIdx];
@@ -130,10 +140,7 @@ export async function fetchMixedBoardCharacters(
 
     entries.forEach((entry, idx) => {
         const quota = baseQuota + (bonusSet.has(idx) ? 1 : 0);
-        const rawList =
-            entry.type === "game"
-                ? gamePools.get(entry.id) || []
-                : animePools.get(entry.id) || [];
+        const rawList = getPoolForEntry(entry, pools);
 
         const available = rawList.filter((c) => {
             const normName = c.name.trim().toLowerCase();

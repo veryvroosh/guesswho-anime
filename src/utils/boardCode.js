@@ -6,6 +6,14 @@ const CODE_VERSION_V1 = 1;
 const CODE_VERSION_V2 = 2;
 const CODE_VERSION_V3 = 3;
 const CODE_VERSION_V4 = 4;
+const CODE_VERSION_V5 = 5; // 4 media types: anime (0), game (1), cartoon (2), show (3)
+
+const TYPE_TO_CODE = { anime: 0, game: 1, cartoon: 2, show: 3 };
+const CODE_TO_TYPE = ["anime", "game", "cartoon", "show"];
+
+function normalizeType(t) {
+    return Object.prototype.hasOwnProperty.call(TYPE_TO_CODE, t) ? t : "anime";
+}
 
 export const BOARD_SIZES = {
     small: { key: "small", codeId: 0, label: "Small", cols: 4, rows: 4, count: 16 },
@@ -191,7 +199,7 @@ function normalizeEntries(items, maxCount) {
     for (const raw of items || []) {
         const entry =
             typeof raw === "object" && raw !== null
-                ? { type: raw.type === "game" ? "game" : "anime", id: parseInt(raw.id, 10) }
+                ? { type: normalizeType(raw.type), id: parseInt(raw.id, 10) }
                 : { type: "anime", id: parseInt(raw, 10) };
 
         if (!Number.isFinite(entry.id) || entry.id <= 0) continue;
@@ -205,11 +213,11 @@ function normalizeEntries(items, maxCount) {
     return out;
 }
 
-function packV4Code(rawBody, seed) {
+function packCompactCode(rawBody, seed, version = CODE_VERSION_V5) {
     const safeSeed = seed & 0x0fff;
     const maskedBody = xorMaskWithSeed(rawBody, safeSeed);
-    // Prefix with 12-bit seed packed into first 2 bytes (high 4 bits = version marker 0x4)
-    const lead0 = ((CODE_VERSION_V4 & 0x0f) << 4) | ((safeSeed >>> 8) & 0x0f);
+    // Prefix with 12-bit seed packed into first 2 bytes (high 4 bits = version marker)
+    const lead0 = ((version & 0x0f) << 4) | ((safeSeed >>> 8) & 0x0f);
     const lead1 = safeSeed & 0xff;
     const payload = [lead0, lead1, ...maskedBody];
     payload.push(computeChecksum(payload));
@@ -227,15 +235,15 @@ export function encodeBoardCode(items, { size = "medium", seed = generateRandomS
     writer.write(entries.length - 1, 5); // 1..32 entries
 
     for (const entry of entries) {
-        writer.write(entry.type === "game" ? 1 : 0, 1);
+        writer.write(TYPE_TO_CODE[entry.type], 2);
         writeCompactId(writer, entry.numericId);
     }
 
-    return packV4Code(writer.finish(), seed);
+    return packCompactCode(writer.finish(), seed, CODE_VERSION_V5);
 }
 
 /**
- * Encodes a hand-picked Custom Board into a compact URL-safe v4 code (`GW.<base64url>`).
+ * Encodes a hand-picked Custom Board into a compact URL-safe v5 code (`GW.<base64url>`).
  * Uses delta-encoded sorted indices with adaptive bit-widths (~2-3 bits per character).
  */
 export function encodeCustomBoardCode(
@@ -248,7 +256,7 @@ export function encodeCustomBoardCode(
     for (const group of customPicks || []) {
         const numericId = parseInt(group.id, 10);
         if (!Number.isFinite(numericId) || numericId <= 0) continue;
-        const type = group.type === "game" ? "game" : "anime";
+        const type = normalizeType(group.type);
         const uniqueIndices = [
             ...new Set(
                 (group.indices || [])
@@ -269,7 +277,7 @@ export function encodeCustomBoardCode(
     writer.write(cleanPicks.length - 1, 5);
 
     for (const group of cleanPicks) {
-        writer.write(group.type === "game" ? 1 : 0, 1);
+        writer.write(TYPE_TO_CODE[group.type], 2);
         writeCompactId(writer, group.numericId);
         writer.write(group.indices.length - 1, 5); // 1..32 picks
 
@@ -288,7 +296,7 @@ export function encodeCustomBoardCode(
         }
     }
 
-    return packV4Code(writer.finish(), seed);
+    return packCompactCode(writer.finish(), seed, CODE_VERSION_V5);
 }
 
 function decodeV4Code(trimmed) {
@@ -309,10 +317,11 @@ function decodeV4Code(trimmed) {
     }
 
     const version = (payload[0] >>> 4) & 0x0f;
-    if (version !== CODE_VERSION_V4) {
+    if (version !== CODE_VERSION_V4 && version !== CODE_VERSION_V5) {
         throw new Error("Unsupported board code version.");
     }
 
+    const typeBits = version === CODE_VERSION_V5 ? 2 : 1;
     const seed = ((payload[0] & 0x0f) << 8) | payload[1];
     const body = xorMaskWithSeed(payload.slice(2), seed);
     const reader = new BitReader(body);
@@ -327,7 +336,8 @@ function decodeV4Code(trimmed) {
     if (!isCustom) {
         const rawEntries = [];
         for (let i = 0; i < entryCount; i++) {
-            const type = reader.read(1) === 1 ? "game" : "anime";
+            const typeCode = reader.read(typeBits);
+            const type = CODE_TO_TYPE[typeCode] || "anime";
             const id = readCompactId(reader);
             if (id <= 0) throw new Error("Corrupted entry in board code.");
             rawEntries.push({ type, id: String(id) });
@@ -349,7 +359,8 @@ function decodeV4Code(trimmed) {
 
     const customPicks = [];
     for (let i = 0; i < entryCount; i++) {
-        const type = reader.read(1) === 1 ? "game" : "anime";
+        const typeCode = reader.read(typeBits);
+        const type = CODE_TO_TYPE[typeCode] || "anime";
         const id = readCompactId(reader);
         if (id <= 0) throw new Error("Corrupted entry in custom board code.");
 

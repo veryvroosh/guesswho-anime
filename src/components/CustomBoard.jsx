@@ -99,14 +99,16 @@ function CustomBoard() {
         setError("");
 
         fetchAllCharacterPools(selected, { allCharacters: true, signal: controller.signal })
-            .then(({ animePools, gamePools }) => {
+            .then(({ animePools, gamePools, tvPools }) => {
                 if (controller.signal.aborted) return;
                 const map = new Map();
                 for (const item of selected) {
                     const list =
                         item.type === "game"
                             ? gamePools.get(item.id) || []
-                            : animePools.get(item.id) || [];
+                            : item.type === "cartoon" || item.type === "show"
+                              ? tvPools.get(item.id) || []
+                              : animePools.get(item.id) || [];
                     map.set(entryKey(item), list);
                 }
                 setPoolsByKey(map);

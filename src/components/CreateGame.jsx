@@ -10,8 +10,46 @@ import {
 } from "../utils/boardCode.js";
 import { searchAnime } from "../utils/animeApi.js";
 import { checkGameHasCharacters, checkIgdbStatus, searchGames } from "../utils/gameApi.js";
+import { checkTvHasCharacters, searchTv } from "../utils/tvApi.js";
 
 const SIZE_LIST = [BOARD_SIZES.small, BOARD_SIZES.medium, BOARD_SIZES.large];
+
+const TAB_CONFIG = [
+    {
+        key: "anime",
+        label: "Anime",
+        placeholder: "Search anime...",
+        emptyPrompt: "Search for an anime to add it to your board.",
+        resultsTitle: "Anime Results",
+        noun: "anime",
+    },
+    {
+        key: "game",
+        label: "Games",
+        placeholder: "Search video games...",
+        emptyPrompt: "Search for a video game to add it to your board.",
+        resultsTitle: "Video Game Results",
+        noun: "video games",
+    },
+    {
+        key: "cartoon",
+        label: "Cartoons",
+        placeholder: "Search cartoons...",
+        emptyPrompt: "Search for a cartoon to add it to your board.",
+        resultsTitle: "Cartoon Results",
+        noun: "cartoons",
+    },
+    {
+        key: "show",
+        label: "Shows",
+        placeholder: "Search shows...",
+        emptyPrompt: "Search for a show to add it to your board.",
+        resultsTitle: "TV Show Results",
+        noun: "shows",
+    },
+];
+
+const TAB_BY_KEY = Object.fromEntries(TAB_CONFIG.map((t) => [t.key, t]));
 
 function createEmptyTabState() {
     return {
@@ -89,10 +127,12 @@ function SelectedCard({ item, onRemove }) {
 
 function CreateGame() {
     const navigate = useNavigate();
-    const [activeTab, setActiveTab] = useState("anime"); // "anime" | "game"
+    const [activeTab, setActiveTab] = useState("anime"); // "anime" | "game" | "cartoon" | "show"
     const [tabs, setTabs] = useState(() => ({
         anime: createEmptyTabState(),
         game: createEmptyTabState(),
+        cartoon: createEmptyTabState(),
+        show: createEmptyTabState(),
     }));
 
     const [selected, setSelected] = useState([]);
@@ -104,7 +144,7 @@ function CreateGame() {
     const [copiedWhat, setCopiedWhat] = useState(""); // "link" | "code" | ""
     const [showBuildPrompt, setShowBuildPrompt] = useState(false);
 
-    const abortRef = useRef({ anime: null, game: null });
+    const abortRef = useRef({ anime: null, game: null, cartoon: null, show: null });
     const searchInputRef = useRef(null);
 
     useEffect(() => {
@@ -113,6 +153,8 @@ function CreateGame() {
         return () => {
             controllers.anime?.abort();
             controllers.game?.abort();
+            controllers.cartoon?.abort();
+            controllers.show?.abort();
         };
     }, []);
 
@@ -164,6 +206,11 @@ function CreateGame() {
                 } = await searchGames(trimmed, { page: 1, signal: controller.signal });
                 setIgdbConfigured(configured);
                 updateTab(tabKey, { results: gameResults, hasNextPage: more });
+            } else if (tabKey === "cartoon" || tabKey === "show") {
+                const { results: tvResults, hasNextPage: more } = await searchTv(trimmed, tabKey, {
+                    signal: controller.signal,
+                });
+                updateTab(tabKey, { results: tvResults, hasNextPage: more });
             } else {
                 const { results: animeResults, hasNextPage: more } = await searchAnime(trimmed, {
                     page: 1,
@@ -174,7 +221,7 @@ function CreateGame() {
         } catch (err) {
             if (err.name === "AbortError") return;
             updateTab(tabKey, {
-                error: err.message || `Failed to search ${tabKey === "game" ? "video games" : "anime"}.`,
+                error: err.message || `Failed to search ${TAB_BY_KEY[tabKey].noun}.`,
                 results: [],
             });
         } finally {
@@ -225,9 +272,12 @@ function CreateGame() {
             return;
         }
 
-        if (item.type === "game") {
+        if (item.type === "game" || item.type === "cartoon" || item.type === "show") {
             setCheckingKeys((prev) => new Set(prev).add(key));
-            const { ok } = await checkGameHasCharacters(item.id);
+            const { ok } =
+                item.type === "game"
+                    ? await checkGameHasCharacters(item.id)
+                    : await checkTvHasCharacters(item.id);
             setCheckingKeys((prev) => {
                 const next = new Set(prev);
                 next.delete(key);
@@ -312,6 +362,7 @@ function CreateGame() {
         navigate(`/play?code=${encodeURIComponent(boardCode)}`);
     };
 
+    const tabMeta = TAB_BY_KEY[activeTab];
     const isGameTab = activeTab === "game";
 
     return (
@@ -323,43 +374,32 @@ function CreateGame() {
 
                 <div className="unified-search-group">
                     <div className="mode-switcher" role="tablist" aria-label="Search category">
-                        <button
-                            type="button"
-                            role="tab"
-                            aria-selected={!isGameTab}
-                            className={`mode-tab mode-tab-anime ${!isGameTab ? "active" : ""}`}
-                            onClick={() => handleTabSwitch("anime")}
-                        >
-                            <span className="search-kind-dot dot-anime" />
-                            Anime
-                        </button>
-                        <button
-                            type="button"
-                            role="tab"
-                            aria-selected={isGameTab}
-                            className={`mode-tab mode-tab-game ${isGameTab ? "active" : ""}`}
-                            onClick={() => handleTabSwitch("game")}
-                        >
-                            <span className="search-kind-dot dot-game" />
-                            Games
-                        </button>
+                        {TAB_CONFIG.map((t) => (
+                            <button
+                                key={t.key}
+                                type="button"
+                                role="tab"
+                                aria-selected={activeTab === t.key}
+                                className={`mode-tab ${activeTab === t.key ? "active" : ""}`}
+                                onClick={() => handleTabSwitch(t.key)}
+                            >
+                                {t.label}
+                            </button>
+                        ))}
                     </div>
 
-                    <form
-                        className={`search-form ${isGameTab ? "search-game" : "search-anime"}`}
-                        onSubmit={handleSearch}
-                    >
+                    <form className="search-form" onSubmit={handleSearch}>
                         <input
                             ref={searchInputRef}
                             type="text"
-                            placeholder={isGameTab ? "Search video games..." : "Search anime..."}
+                            placeholder={tabMeta.placeholder}
                             value={current.query}
                             onChange={(e) => updateTab(activeTab, { query: e.target.value })}
-                            aria-label={isGameTab ? "Search video games" : "Search anime"}
+                            aria-label={tabMeta.placeholder}
                         />
                         <button
                             type="submit"
-                            className={isGameTab ? "search-submit-game" : "search-submit-anime"}
+                            className="search-submit-anime"
                             disabled={current.loading || !current.query.trim()}
                         >
                             {current.loading ? "Searching..." : "Search"}
@@ -386,23 +426,18 @@ function CreateGame() {
                 )}
 
                 {current.loading ? (
-                    <div className="empty-state">
-                        Searching {isGameTab ? "video games" : "anime"}...
-                    </div>
+                    <div className="empty-state">Searching {tabMeta.noun}...</div>
                 ) : current.results.length === 0 ? (
                     <div className="empty-state">
                         {current.hasSearched
-                            ? `No ${isGameTab ? "video games" : "anime"} found. Try a different title.`
-                            : isGameTab
-                              ? "Search for a video game to add it to your board."
-                              : "Search for an anime to add it to your board."}
+                            ? `No ${tabMeta.noun} found. Try a different title.`
+                            : tabMeta.emptyPrompt}
                     </div>
                 ) : (
                     <>
                         <div className="results-section-header">
                             <span>
-                                {isGameTab ? "Video Game Results" : "Anime Results"} (
-                                {current.results.length})
+                                {tabMeta.resultsTitle} ({current.results.length})
                             </span>
                         </div>
                         <div id="search-results">
@@ -478,7 +513,7 @@ function CreateGame() {
                 <div id="selected-div">
                     {selected.length === 0 ? (
                         <p className="selected-empty-msg">
-                            Add at least 1 anime or video game to generate a board code.
+                            Add at least 1 title to generate a board code.
                         </p>
                     ) : (
                         selected.map((item) => (
