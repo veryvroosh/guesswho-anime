@@ -8,14 +8,13 @@ import {
     getBoardSizeConfig,
 } from "../utils/boardCode.js";
 import { fetchAllCharacterPools } from "../utils/boardEngine.js";
+import CharacterImage from "./CharacterImage.jsx";
 
 function entryKey(item) {
     return `${item.type}:${item.id}`;
 }
 
 function CustomCharTile({ char, isPicked, disabled, onToggle }) {
-    const [imgSrc, setImgSrc] = useState(char.img || char.fallbackImg || "");
-
     return (
         <button
             type="button"
@@ -26,23 +25,13 @@ function CustomCharTile({ char, isPicked, disabled, onToggle }) {
             title={char.name}
         >
             <div className="custom-char-img-wrap">
-                {imgSrc ? (
-                    <img
-                        src={imgSrc}
-                        alt={char.name}
-                        loading="lazy"
-                        referrerPolicy="no-referrer"
-                        onError={() => {
-                            if (char.fallbackImg && imgSrc !== char.fallbackImg) {
-                                setImgSrc(char.fallbackImg);
-                            } else {
-                                setImgSrc("");
-                            }
-                        }}
-                    />
-                ) : (
-                    <div className="custom-img-fallback">?</div>
-                )}
+                <CharacterImage
+                    key={char.id}
+                    src={char.img}
+                    fallbackSrc={char.fallbackImg}
+                    alt={char.name}
+                    fallbackClassName="custom-img-fallback"
+                />
                 {isPicked && <span className="picked-check">✓</span>}
                 <div className="custom-char-nameplate">
                     <span className="custom-char-name">{char.name}</span>

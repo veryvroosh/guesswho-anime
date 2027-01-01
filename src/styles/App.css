@@ -307,6 +307,41 @@ button:disabled {
   opacity: 0.45;
 }
 
+/* Subtle character image loader spinner & smooth reveal */
+@keyframes charSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.char-img-loader {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--bg-deep);
+  z-index: 1;
+}
+
+.char-spinner {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2.5px solid rgba(74, 53, 37, 0.22);
+  border-top-color: var(--brown);
+  animation: charSpin 0.75s linear infinite;
+}
+
+img.img-loading {
+  opacity: 0;
+}
+
+img.img-ready {
+  opacity: 1;
+  transition: opacity 0.16s ease;
+}
+
 @media (max-width: 860px) {
   .home-stage {
     grid-template-columns: 1fr;

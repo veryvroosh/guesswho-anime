@@ -60,6 +60,57 @@ async function fetchTvMazeCast(showId) {
     return { showName: show?.name || "", tvChars };
 }
 
+function normalizeCharName(name) {
+    return (name || "")
+        .toLowerCase()
+        .replace(/[^a-z0-9\s]/g, " ")
+        .trim()
+        .replace(/\s+/g, " ");
+}
+
+function boostMainCastCharacters(wikiChars, tvChars) {
+    if (!wikiChars.length || !tvChars.length) return wikiChars;
+
+    // Build lookup of TVMaze main-cast billing rank (0 = #1 lead, 1 = #2 lead, ...)
+    const rankByExact = new Map();
+    const rankByFirstWord = new Map();
+
+    tvChars.forEach((c, idx) => {
+        const norm = normalizeCharName(c.name);
+        if (!norm) return;
+        if (!rankByExact.has(norm)) rankByExact.set(norm, idx);
+        const first = norm.split(" ")[0];
+        if (first && first.length >= 4 && !rankByFirstWord.has(first)) {
+            rankByFirstWord.set(first, idx);
+        }
+    });
+
+    const maxWikiLen = Math.max(10000, ...wikiChars.map((c) => c.favorites || 0));
+
+    return wikiChars
+        .map((c) => {
+            const norm = normalizeCharName(c.name);
+            let billingRank = rankByExact.get(norm);
+            if (billingRank === undefined) {
+                const first = norm.split(" ")[0];
+                if (first && rankByFirstWord.has(first)) {
+                    billingRank = rankByFirstWord.get(first);
+                }
+            }
+
+            if (billingRank !== undefined) {
+                // Boost main billed cast right to the top in billing order while keeping relative weight
+                const castBonus = maxWikiLen * 1.4 + (tvChars.length - billingRank) * (maxWikiLen * 0.12);
+                return {
+                    ...c,
+                    favorites: Math.round((c.favorites || 0) + castBonus),
+                };
+            }
+            return c;
+        })
+        .sort((a, b) => (b.favorites - a.favorites) || a.id.localeCompare(b.id));
+}
+
 export function createTvHandler() {
     const tvCharsCache = new Map();
     const CACHE_TTL_MS = 30 * 60 * 1000;
@@ -120,14 +171,15 @@ export function createTvHandler() {
                         }
                     }
 
-                    // Prefer rich Fandom wiki characters (popularity-ranked by article length, 40-120 chars!)
-                    // Fall back to TVMaze in-character portraits (never actors!) if no wiki found
+                    // Prefer rich Fandom wiki characters boosted by TVMaze main-cast billing order
+                    // so main protagonists always sit at the top, falling back to TVMaze in-character portraits
+                    const boostedWiki = boostMainCastCharacters(bestWiki.chars, tvChars);
                     const resolved =
-                        bestWiki.chars.length >= Math.max(6, tvChars.length)
-                            ? bestWiki.chars
+                        boostedWiki.length >= Math.max(6, tvChars.length)
+                            ? boostedWiki
                             : tvChars.length > 0
                               ? tvChars
-                              : bestWiki.chars;
+                              : boostedWiki;
 
                     byShow[sid] = resolved;
                     tvCharsCache.set(sid, { chars: resolved, expiresAt: now + CACHE_TTL_MS });

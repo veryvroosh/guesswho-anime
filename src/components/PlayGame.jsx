@@ -10,6 +10,7 @@ import {
 import { shuffleArray } from "../utils/animeApi.js";
 import { fetchMixedBoardCharacters } from "../utils/boardEngine.js";
 import { playCardFlipSfx } from "../utils/sfx.js";
+import CharacterImage from "./CharacterImage.jsx";
 
 // Crisp inline SVG icons for the play toolbar
 function Icon({ name }) {
@@ -133,16 +134,6 @@ function CrossMark() {
 }
 
 function CharCard({ char, eliminated, isChosen, isPicking, onClick }) {
-    const [imgSrc, setImgSrc] = useState(char.img || char.fallbackImg || "");
-
-    const handleImgError = () => {
-        if (char.fallbackImg && imgSrc !== char.fallbackImg) {
-            setImgSrc(char.fallbackImg);
-        } else {
-            setImgSrc("");
-        }
-    };
-
     const classNames = [
         "char-card",
         eliminated ? "eliminated" : "",
@@ -164,17 +155,12 @@ function CharCard({ char, eliminated, isChosen, isPicking, onClick }) {
                 {/* Front face: full-color portrait */}
                 <div className="char-face char-face-front">
                     <div className="char-img-wrap">
-                        {imgSrc ? (
-                            <img
-                                src={imgSrc}
-                                alt={char.name}
-                                loading="lazy"
-                                referrerPolicy="no-referrer"
-                                onError={handleImgError}
-                            />
-                        ) : (
-                            <div className="char-img-fallback">?</div>
-                        )}
+                        <CharacterImage
+                            key={`${char.id}-front`}
+                            src={char.img}
+                            fallbackSrc={char.fallbackImg}
+                            alt={char.name}
+                        />
                         {isChosen && (
                             <span className="chosen-star" aria-label="Your character">
                                 ★
@@ -189,16 +175,12 @@ function CharCard({ char, eliminated, isChosen, isPicking, onClick }) {
                 {/* Back face: flipped grayscale eliminated version + brush X stamp */}
                 <div className="char-face char-face-back" aria-hidden={!eliminated}>
                     <div className="char-img-wrap">
-                        {imgSrc ? (
-                            <img
-                                src={imgSrc}
-                                alt=""
-                                loading="lazy"
-                                referrerPolicy="no-referrer"
-                            />
-                        ) : (
-                            <div className="char-img-fallback">?</div>
-                        )}
+                        <CharacterImage
+                            key={`${char.id}-back`}
+                            src={char.img}
+                            fallbackSrc={char.fallbackImg}
+                            alt=""
+                        />
                         <div className="eliminated-overlay">
                             <CrossMark />
                         </div>
