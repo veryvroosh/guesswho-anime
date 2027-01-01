@@ -202,6 +202,11 @@ function CharCard({ char, eliminated, isChosen, isPicking, onClick }) {
                         <div className="eliminated-overlay">
                             <CrossMark />
                         </div>
+                        {isChosen && (
+                            <span className="chosen-star" aria-label="Your character">
+                                ★
+                            </span>
+                        )}
                         <div className="char-nameplate">
                             <span className="char-name">{char.name}</span>
                         </div>
@@ -356,8 +361,8 @@ function PlayGame() {
         if (pickMode !== "done") return;
 
         const isRestoring = eliminatedIds.has(char.id);
+        if (!muted) playCardFlipSfx();
         if (!isRestoring) {
-            if (!muted) playCardFlipSfx();
             setDamageTick((t) => t + 1);
         }
 

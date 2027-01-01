@@ -445,8 +445,9 @@
   background-color: #c9971c;
 }
 
-/* Chosen character card — burnished gold frame + star */
-.char-card.is-chosen .char-face-front {
+/* Chosen character card — burnished gold frame + star (stays on both front & flipped back) */
+.char-card.is-chosen .char-face-front,
+.char-card.is-chosen .char-face-back {
   background-color: #c9971c;
   border: 2.5px solid #c9971c;
   box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px #c9971c, 0 8px 18px rgba(20, 18, 16, 0.28);
