@@ -1,4 +1,4 @@
-// Lightweight Web Audio API paper/card flip SFX (no external audio files needed)
+// Crisp Web Audio API playing-card flick/snap SFX
 let audioCtx = null;
 
 function getAudioContext() {
@@ -13,65 +13,76 @@ function getAudioContext() {
 }
 
 /**
- * Plays a subtle, crisp book-page / cardstock flip sound.
- * @param {"down" | "up"} direction - "down" when eliminating a card, "up" when restoring
+ * Plays a crisp, snappy playing-card flick sound (like flipping a stiff card over).
+ * @param {"down" | "up"} direction
  */
 export function playCardFlipSfx(direction = "down") {
     const ctx = getAudioContext();
     if (!ctx) return;
 
     const now = ctx.currentTime;
-    const duration = 0.115;
 
-    // 1. Short filtered noise burst (paper brush / page turn)
-    const sampleCount = Math.floor(ctx.sampleRate * duration);
+    // 1. Sharp cardstock flick transient (~36ms)
+    const flickDur = 0.038;
+    const sampleCount = Math.floor(ctx.sampleRate * flickDur);
     const buffer = ctx.createBuffer(1, sampleCount, ctx.sampleRate);
     const data = buffer.getChannelData(0);
     for (let i = 0; i < sampleCount; i++) {
-        const env = Math.sin((i / sampleCount) * Math.PI);
+        const t = i / sampleCount;
+        // Fast attack, exponential decay like a stiff card edge snapping
+        const env = Math.pow(1 - t, 2.4) * Math.min(1, t * 14);
         data[i] = (Math.random() * 2 - 1) * env;
     }
 
     const noise = ctx.createBufferSource();
     noise.buffer = buffer;
 
-    const filter = ctx.createBiquadFilter();
-    filter.type = "bandpass";
-    filter.Q.value = 1.6;
-    if (direction === "down") {
-        filter.frequency.setValueAtTime(1650, now);
-        filter.frequency.exponentialRampToValueAtTime(620, now + duration);
-    } else {
-        filter.frequency.setValueAtTime(750, now);
-        filter.frequency.exponentialRampToValueAtTime(1850, now + duration);
-    }
+    const hp = ctx.createBiquadFilter();
+    hp.type = "highpass";
+    hp.frequency.setValueAtTime(direction === "down" ? 1400 : 1900, now);
+
+    const bp = ctx.createBiquadFilter();
+    bp.type = "bandpass";
+    bp.frequency.setValueAtTime(direction === "down" ? 2800 : 3400, now);
+    bp.Q.value = 1.1;
 
     const noiseGain = ctx.createGain();
-    noiseGain.gain.setValueAtTime(0.001, now);
-    noiseGain.gain.linearRampToValueAtTime(0.16, now + 0.018);
-    noiseGain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+    noiseGain.gain.setValueAtTime(0.28, now);
+    noiseGain.gain.exponentialRampToValueAtTime(0.001, now + flickDur);
 
-    noise.connect(filter);
-    filter.connect(noiseGain);
+    noise.connect(hp);
+    hp.connect(bp);
+    bp.connect(noiseGain);
     noiseGain.connect(ctx.destination);
     noise.start(now);
-    noise.stop(now + duration);
+    noise.stop(now + flickDur);
 
-    // 2. Soft low wooden/cardstock thump at the end of the flip
-    const osc = ctx.createOscillator();
-    osc.type = "triangle";
-    const startFreq = direction === "down" ? 190 : 240;
-    const endFreq = direction === "down" ? 85 : 140;
-    osc.frequency.setValueAtTime(startFreq, now + 0.03);
-    osc.frequency.exponentialRampToValueAtTime(endFreq, now + 0.095);
+    // 2. Crisp short tabletop card-slap click 28ms later
+    const slapTime = now + 0.028;
+    const slapDur = 0.026;
+    const slapSamples = Math.floor(ctx.sampleRate * slapDur);
+    const slapBuf = ctx.createBuffer(1, slapSamples, ctx.sampleRate);
+    const slapData = slapBuf.getChannelData(0);
+    for (let i = 0; i < slapSamples; i++) {
+        const t = i / slapSamples;
+        slapData[i] = (Math.random() * 2 - 1) * Math.pow(1 - t, 3.2);
+    }
 
-    const oscGain = ctx.createGain();
-    oscGain.gain.setValueAtTime(0.001, now + 0.03);
-    oscGain.gain.linearRampToValueAtTime(0.09, now + 0.042);
-    oscGain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+    const slap = ctx.createBufferSource();
+    slap.buffer = slapBuf;
 
-    osc.connect(oscGain);
-    oscGain.connect(ctx.destination);
-    osc.start(now + 0.03);
-    osc.stop(now + 0.105);
+    const slapFilter = ctx.createBiquadFilter();
+    slapFilter.type = "bandpass";
+    slapFilter.frequency.setValueAtTime(direction === "down" ? 950 : 1300, slapTime);
+    slapFilter.Q.value = 1.4;
+
+    const slapGain = ctx.createGain();
+    slapGain.gain.setValueAtTime(0.2, slapTime);
+    slapGain.gain.exponentialRampToValueAtTime(0.001, slapTime + slapDur);
+
+    slap.connect(slapFilter);
+    slapFilter.connect(slapGain);
+    slapGain.connect(ctx.destination);
+    slap.start(slapTime);
+    slap.stop(slapTime + slapDur);
 }

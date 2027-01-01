@@ -43,18 +43,6 @@
   gap: 1.25rem;
 }
 
-.create-header-right {
-  display: flex;
-  align-items: center;
-  gap: 0.55rem;
-  flex-shrink: 0;
-}
-
-.font-cycle-btn {
-  font-size: 0.84rem;
-  background-color: var(--bg);
-}
-
 .unified-search-group {
   display: flex;
   align-items: center;
@@ -425,6 +413,15 @@
   flex-direction: column;
   gap: 0.45rem;
   overflow-y: auto;
+}
+
+.selected-empty-msg {
+  margin: auto 0;
+  padding: 0 1rem;
+  text-align: center;
+  color: var(--brown-muted);
+  font-size: 0.9rem;
+  line-height: 1.45;
 }
 
 .selected-card {

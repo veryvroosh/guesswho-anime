@@ -108,6 +108,30 @@ function Icon({ name }) {
     }
 }
 
+function CrossMark() {
+    return (
+        <svg
+            className="eliminated-x-svg"
+            viewBox="0 0 100 100"
+            fill="none"
+            aria-hidden="true"
+        >
+            <path
+                d="M18 22 C36 39, 62 63, 82 80"
+                stroke="currentColor"
+                strokeWidth="12"
+                strokeLinecap="round"
+            />
+            <path
+                d="M81 19 C63 38, 39 62, 19 82"
+                stroke="currentColor"
+                strokeWidth="12"
+                strokeLinecap="round"
+            />
+        </svg>
+    );
+}
+
 function CharCard({ char, eliminated, isChosen, isPicking, onClick }) {
     const [imgSrc, setImgSrc] = useState(char.img || char.fallbackImg || "");
 
@@ -136,31 +160,53 @@ function CharCard({ char, eliminated, isChosen, isPicking, onClick }) {
             aria-pressed={eliminated}
             title={isPicking ? `Pick ${char.name}` : char.name}
         >
-            <div className="char-img-wrap">
-                {imgSrc ? (
-                    <img
-                        src={imgSrc}
-                        alt={char.name}
-                        loading="lazy"
-                        referrerPolicy="no-referrer"
-                        onError={handleImgError}
-                    />
-                ) : (
-                    <div className="char-img-fallback">?</div>
-                )}
-                {isChosen && (
-                    <span className="chosen-star" aria-label="Your character">
-                        ★
-                    </span>
-                )}
-                <div className="char-nameplate">
-                    <span className="char-name">{char.name}</span>
-                </div>
-                {eliminated && (
-                    <div className="eliminated-overlay">
-                        <span className="eliminated-x">✕</span>
+            <div className="char-card-inner">
+                {/* Front face: full-color portrait */}
+                <div className="char-face char-face-front">
+                    <div className="char-img-wrap">
+                        {imgSrc ? (
+                            <img
+                                src={imgSrc}
+                                alt={char.name}
+                                loading="lazy"
+                                referrerPolicy="no-referrer"
+                                onError={handleImgError}
+                            />
+                        ) : (
+                            <div className="char-img-fallback">?</div>
+                        )}
+                        {isChosen && (
+                            <span className="chosen-star" aria-label="Your character">
+                                ★
+                            </span>
+                        )}
+                        <div className="char-nameplate">
+                            <span className="char-name">{char.name}</span>
+                        </div>
                     </div>
-                )}
+                </div>
+
+                {/* Back face: flipped grayscale eliminated version + brush X stamp */}
+                <div className="char-face char-face-back" aria-hidden={!eliminated}>
+                    <div className="char-img-wrap">
+                        {imgSrc ? (
+                            <img
+                                src={imgSrc}
+                                alt=""
+                                loading="lazy"
+                                referrerPolicy="no-referrer"
+                            />
+                        ) : (
+                            <div className="char-img-fallback">?</div>
+                        )}
+                        <div className="eliminated-overlay">
+                            <CrossMark />
+                        </div>
+                        <div className="char-nameplate">
+                            <span className="char-name">{char.name}</span>
+                        </div>
+                    </div>
+                </div>
             </div>
         </button>
     );

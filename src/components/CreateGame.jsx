@@ -10,7 +10,6 @@ import {
 } from "../utils/boardCode.js";
 import { searchAnime } from "../utils/animeApi.js";
 import { checkGameHasCharacters, checkIgdbStatus, searchGames } from "../utils/gameApi.js";
-import { cycleFont, FONT_OPTIONS, getSavedFontKey } from "../utils/fonts.js";
 
 const SIZE_LIST = [BOARD_SIZES.small, BOARD_SIZES.medium, BOARD_SIZES.large];
 
@@ -131,7 +130,6 @@ function CreateGame() {
     const [code, setCode] = useState("");
     const [copiedWhat, setCopiedWhat] = useState(""); // "link" | "code" | ""
     const [showBuildPrompt, setShowBuildPrompt] = useState(false);
-    const [fontKey, setFontKey] = useState(() => getSavedFontKey());
 
     const abortRef = useRef({ anime: null, game: null });
     const searchInputRef = useRef(null);
@@ -351,14 +349,6 @@ function CreateGame() {
         navigate(`/play?code=${encodeURIComponent(boardCode)}`);
     };
 
-    const handleCycleFont = () => {
-        const next = cycleFont(fontKey);
-        setFontKey(next.key);
-    };
-
-    const activeFontLabel =
-        FONT_OPTIONS.find((f) => f.key === fontKey)?.label || FONT_OPTIONS[0].label;
-
     const isGameTab = activeTab === "game";
 
     return (
@@ -414,19 +404,9 @@ function CreateGame() {
                     </form>
                 </div>
 
-                <div className="create-header-right">
-                    <button
-                        type="button"
-                        className="font-cycle-btn"
-                        onClick={handleCycleFont}
-                        title="Switch site font"
-                    >
-                        Font: {activeFontLabel}
-                    </button>
-                    <Link to="/play" className="nav-btn">
-                        Play Board
-                    </Link>
-                </div>
+                <Link to="/play" className="nav-btn">
+                    Play Board
+                </Link>
             </header>
 
             <main id="search-results-section">
@@ -451,8 +431,8 @@ function CreateGame() {
                         {current.hasSearched
                             ? `No ${isGameTab ? "video games" : "anime"} found. Try a different title.`
                             : isGameTab
-                              ? "Search for any video game above and add it to your board."
-                              : "Search for any anime above — or switch to Games to mix both on one board!"}
+                              ? "Search for a video game to add it to your board."
+                              : "Search for an anime to add it to your board."}
                     </div>
                 ) : (
                     <>
@@ -508,7 +488,7 @@ function CreateGame() {
                             >
                                 <strong>{s.label}</strong>
                                 <span>
-                                    {s.cols}×{s.rows} ({s.count})
+                                    {s.cols}×{s.rows}
                                 </span>
                             </button>
                         ))}
@@ -544,7 +524,7 @@ function CreateGame() {
 
                 <div id="selected-div">
                     {selected.length === 0 ? (
-                        <p className="muted-text">
+                        <p className="selected-empty-msg">
                             Add at least 1 anime or video game to generate a board code.
                         </p>
                     ) : (
