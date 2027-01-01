@@ -614,3 +614,85 @@
   border-color: var(--brown-dark);
   color: var(--white);
 }
+
+/* Mobile & tablet layout for Create Game */
+@media (max-width: 900px) {
+  #createpage {
+    display: flex;
+    flex-direction: column;
+    height: auto;
+    min-height: 100dvh;
+    overflow: visible;
+  }
+
+  #create-header {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    flex-wrap: wrap;
+    padding: 0.65rem 1rem;
+    gap: 0.65rem;
+  }
+
+  .unified-search-group {
+    order: 3;
+    flex-basis: 100%;
+    max-width: 100%;
+  }
+
+  #search-results-section {
+    padding: 1rem;
+    overflow: visible;
+  }
+
+  #search-results {
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 0.75rem;
+  }
+
+  #selected-animes {
+    border-left: none;
+    border-top: 1.5px solid var(--border);
+    overflow: visible;
+    padding: 1rem;
+  }
+
+  #selected-div {
+    max-height: 240px;
+  }
+
+  .empty-state {
+    padding: 2.25rem 1rem;
+  }
+}
+
+@media (max-width: 520px) {
+  .unified-search-group {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.45rem;
+  }
+
+  .mode-switcher {
+    width: 100%;
+  }
+
+  .mode-tab {
+    flex: 1;
+    justify-content: center;
+  }
+
+  #search-results {
+    grid-template-columns: 1fr;
+  }
+
+  .anime-card img,
+  .img-fallback {
+    height: 112px;
+    width: 80px;
+  }
+
+  .build-mode-grid {
+    grid-template-columns: 1fr;
+  }
+}
