@@ -351,16 +351,13 @@ function PlayGame() {
             setSecretChar(char);
             setHideSecret(false);
             setPickMode("done");
-            if (!muted) playCardFlipSfx("up");
             return;
         }
         if (pickMode !== "done") return;
 
         const isRestoring = eliminatedIds.has(char.id);
-        if (!muted) {
-            playCardFlipSfx(isRestoring ? "up" : "down");
-        }
         if (!isRestoring) {
+            if (!muted) playCardFlipSfx();
             setDamageTick((t) => t + 1);
         }
 

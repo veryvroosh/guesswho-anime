@@ -1,16 +1,13 @@
 import bookCloseUrl from "../assets/bookclose.wav";
 
 /**
- * Plays the bookclose.wav SFX whenever a card is clicked/flipped.
- * Creates a fresh Audio instance per click so rapid consecutive clicks overlap cleanly.
- * @param {"down" | "up"} direction
+ * Plays bookclose.wav at a subtle volume when eliminating a card.
  */
-export function playCardFlipSfx(direction = "down") {
+export function playCardFlipSfx() {
     if (typeof Audio === "undefined") return;
     try {
         const audio = new Audio(bookCloseUrl);
-        audio.volume = 0.7;
-        audio.playbackRate = direction === "up" ? 1.12 : 1.0;
+        audio.volume = 0.28;
         audio.play().catch(() => {});
     } catch {
         // Ignore audio playback restrictions
